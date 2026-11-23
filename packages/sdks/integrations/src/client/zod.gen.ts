@@ -31,7 +31,8 @@ export const zIntegrationLog = z
     attempt: z
       .int()
       .register(z.globalRegistry, {
-        description: "The number of attempts made to process the integration.",
+        description:
+          "The number of this delivery attempt. The first attempt is `1`. For more information, see [Delivery Retries](/docs/api/integrations/integrations-introduction#delivery-retries).",
       })
       .optional(),
     processing_time: z
