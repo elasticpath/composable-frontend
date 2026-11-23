@@ -132,7 +132,7 @@ export type IntegrationLog = {
    */
   succeeded?: boolean
   /**
-   * The number of attempts made to process the integration.
+   * The number of this delivery attempt. The first attempt is `1`. For more information, see [Delivery Retries](/docs/api/integrations/integrations-introduction#delivery-retries).
    */
   attempt?: number
   /**
