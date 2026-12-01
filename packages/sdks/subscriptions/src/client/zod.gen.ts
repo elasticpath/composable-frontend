@@ -144,6 +144,16 @@ export const zRelationships = z.unknown().register(z.globalRegistry, {
 })
 
 /**
+ * The type of the related resource. This is always `main_image`.
+ */
+export const zPlanMainImageType = z
+  .enum(["main_image"])
+  .register(z.globalRegistry, {
+    description:
+      "The type of the related resource. This is always `main_image`.",
+  })
+
+/**
  * Links are used to allow you, as an API consumer, to move between requests. Single entities use a self parameter with a link to that specific resource. Sometimes, there aren’t enough entities for a project to fill multiple pages. In this situation, we return some defaults, instead of expecting you to check for these special cases.
  *
  * - current - Always the current page.
@@ -630,12 +640,6 @@ export const zOfferingPlanAttributes = zPlanAttributes.and(
   zOfferingPlanExtraAttributes,
 )
 
-export const zOfferingPlanCreate = z.object({
-  type: zSubscriptionOfferingPlanType,
-  attributes: zOfferingPlanAttributes,
-  relationships: zRelationships.optional(),
-})
-
 export const zOfferingPlanResponseExtraAttributes = z.object({
   feature_configurations: z
     .record(z.string(), zFeaturePlanConfiguration)
@@ -778,10 +782,6 @@ export const zOfferingUpdateAttributes = z.object({
   description: z.string().max(1024).nullish(),
 })
 
-export const zEmbeddedOfferingPlanExtraAttributes = z.object({
-  custom_attributes: zPlanCustomAttributes.optional(),
-})
-
 export const zSelectedMetaAttributes = z.object({
   selected: z
     .boolean()
@@ -794,10 +794,6 @@ export const zSelectedMetaAttributes = z.object({
 export const zSelectedMeta = z.object({
   meta: zSelectedMetaAttributes.optional(),
 })
-
-export const zPlanAttributesAndSelectedMeta = zPlanAttributes
-  .and(zSelectedMeta)
-  .and(zEmbeddedOfferingPlanExtraAttributes)
 
 export const zSubscriptionTimestamps = zTimestamps.and(
   z.object({
@@ -1176,8 +1172,39 @@ export const zNullablePaymentAuthority = z
   )
   .nullable()
 
+/**
+ * How the import treats records that already exist. The default is `create`.
+ * - **create** - Records that already exist are skipped.
+ * - **upsert** - Features and offerings that match an existing `external_ref` are updated.
+ *
+ */
+export const zImportMode = z
+  .enum(["create", "upsert"])
+  .register(z.globalRegistry, {
+    description:
+      "How the import treats records that already exist. The default is `create`.\n- **create** - Records that already exist are skipped.\n- **upsert** - Features and offerings that match an existing `external_ref` are updated.\n",
+  })
+  .default("create")
+
+/**
+ * Which events the import emits for features and offerings. The default is `none`.
+ * - **none** - No events are emitted.
+ * - **updates** - An `updated` event is emitted for each updated record.
+ * - **all** - An event is emitted for each created and each updated record.
+ *
+ */
+export const zImportEvents = z
+  .enum(["none", "updates", "all"])
+  .register(z.globalRegistry, {
+    description:
+      "Which events the import emits for features and offerings. The default is `none`.\n- **none** - No events are emitted.\n- **updates** - An `updated` event is emitted for each updated record.\n- **all** - An event is emitted for each created and each updated record.\n",
+  })
+  .default("none")
+
 export const zImportAttributes = z.object({
   external_ref: zExternalRef.optional(),
+  mode: zImportMode,
+  events: zImportEvents,
   status: z
     .enum(["pending", "started", "success", "failed"])
     .register(z.globalRegistry, {
@@ -1219,6 +1246,26 @@ export const zImportRecords = z
         description: "The total number of subscriptions imported.",
       }),
     }),
+    updated: z
+      .object({
+        subscription_feature: z.int().register(z.globalRegistry, {
+          description: "The total number of features updated.",
+        }),
+        subscription_subscriber: z.int().register(z.globalRegistry, {
+          description: "Always 0, because an import never updates subscribers.",
+        }),
+        subscription_offering: z.int().register(z.globalRegistry, {
+          description: "The total number of offerings updated.",
+        }),
+        subscription: z.int().register(z.globalRegistry, {
+          description:
+            "Always 0, because an import never updates subscriptions.",
+        }),
+      })
+      .register(z.globalRegistry, {
+        description:
+          "The number of existing records that an import with `mode` set to `upsert` updated.",
+      }),
   })
   .register(z.globalRegistry, {
     description:
@@ -1639,6 +1686,64 @@ export const zSubscriptionImportError = z.object({
   meta: zSubscriptionImportErrorMeta,
 })
 
+/**
+ * The file that is the main image of the plan.
+ */
+export const zPlanMainImageRelationshipData = z
+  .object({
+    type: zPlanMainImageType,
+    id: zUuid,
+  })
+  .register(z.globalRegistry, {
+    description: "The file that is the main image of the plan.",
+  })
+
+/**
+ * The main image of the plan, as a file in the Files service. Subscriptions stores and returns only the file ID. To show the image, get the file from the Files API by this ID and use its `link.href`. A plan cannot have both this relationship and the `main_image` URL attribute.
+ */
+export const zPlanMainImageRelationship = z
+  .object({
+    data: zPlanMainImageRelationshipData.optional(),
+  })
+  .register(z.globalRegistry, {
+    description:
+      "The main image of the plan, as a file in the Files service. Subscriptions stores and returns only the file ID. To show the image, get the file from the Files API by this ID and use its `link.href`. A plan cannot have both this relationship and the `main_image` URL attribute.",
+  })
+
+/**
+ * The file that is the main image of the plan, or `null` to remove it.
+ */
+export const zPlanMainImageUpdateRelationshipData = z
+  .object({
+    type: zPlanMainImageType,
+    id: zUuid,
+  })
+  .nullable()
+
+/**
+ * The main image of the plan, as a file in the Files service. Set `data` to `null` to remove the relationship. A plan cannot have both this relationship and the `main_image` URL attribute, so to switch from the URL, set the attribute to `null` in the same request.
+ */
+export const zPlanMainImageUpdateRelationship = z
+  .object({
+    data: zPlanMainImageUpdateRelationshipData.optional(),
+  })
+  .register(z.globalRegistry, {
+    description:
+      "The main image of the plan, as a file in the Files service. Set `data` to `null` to remove the relationship. A plan cannot have both this relationship and the `main_image` URL attribute, so to switch from the URL, set the attribute to `null` in the same request.",
+  })
+
+/**
+ * The relationships of a plan to update. Leave out `main_image` to keep the plan's main image relationship as it is.
+ */
+export const zPlanUpdateRelationships = z
+  .object({
+    main_image: zPlanMainImageUpdateRelationship.optional(),
+  })
+  .register(z.globalRegistry, {
+    description:
+      "The relationships of a plan to update. Leave out `main_image` to keep the plan's main image relationship as it is.",
+  })
+
 export const zRelationshipData = z.object({
   id: zUuid,
   type: z.string().register(z.globalRegistry, {
@@ -1682,6 +1787,18 @@ export const zSingleRelationship = z
   })
 
 export const zRelationship = z.union([zSingleRelationship, zManyRelationship])
+
+/**
+ * The relationships of a plan. A plan can hold its main image as a `main_image` relationship to a file in the Files service, instead of the `main_image` URL attribute.
+ */
+export const zPlanRelationships = z
+  .object({
+    main_image: zPlanMainImageRelationship.optional(),
+  })
+  .register(z.globalRegistry, {
+    description:
+      "The relationships of a plan. A plan can hold its main image as a `main_image` relationship to a file in the Files service, instead of the `main_image` URL attribute.",
+  })
 
 export const zFeaturePromotion = z.object({
   name: z.string().min(3).max(1024).register(z.globalRegistry, {
@@ -1756,6 +1873,21 @@ export const zFeatureUpdate = z.object({
   attributes: zFeatureUpdateAttributes,
 })
 
+export const zOfferingPlanCreate = z.object({
+  type: zSubscriptionOfferingPlanType,
+  attributes: zOfferingPlanAttributes,
+  relationships: zPlanRelationships.optional(),
+})
+
+/**
+ * A plan to create within the offering. It holds the plan attributes and, optionally, the plan relationships.
+ */
+export const zBuildOfferingPlan = zOfferingPlanAttributes.and(
+  z.object({
+    relationships: zPlanRelationships.optional(),
+  }),
+)
+
 export const zDunningRuleUpdate = z.object({
   id: zUuid,
   type: zSubscriptionDunningRuleType,
@@ -1784,6 +1916,7 @@ export const zOfferingPlanUpdate = z.object({
   id: zUuid,
   type: zSubscriptionOfferingPlanType,
   attributes: zOfferingPlanUpdateAttributes,
+  relationships: zPlanUpdateRelationships.optional(),
 })
 
 export const zOfferingFeatureUpdate = z.object({
@@ -1840,6 +1973,15 @@ export const zBuildSubscriptionOrder = z
     description:
       "A subscription may optionally be associated with an item in an order by supplying both the order ID and the ID of the item within that order.",
   })
+
+export const zEmbeddedOfferingPlanExtraAttributes = z.object({
+  custom_attributes: zPlanCustomAttributes.optional(),
+  relationships: zPlanRelationships.optional(),
+})
+
+export const zPlanAttributesAndSelectedMeta = zPlanAttributes
+  .and(zSelectedMeta)
+  .and(zEmbeddedOfferingPlanExtraAttributes)
 
 export const zManageSubscriptionPlans = z.object({
   type: z.enum(["detach"]),
@@ -2132,7 +2274,7 @@ export const zOfferingPlan = z.object({
   id: zUuid.optional(),
   type: zSubscriptionOfferingPlanType,
   attributes: zOfferingPlanResponseAttributes,
-  relationships: zRelationships.optional(),
+  relationships: zPlanRelationships.optional(),
   meta: zPlanMeta,
 })
 
@@ -2691,7 +2833,7 @@ export const zBuildOffering = z.object({
         "Either references of existing features (id or external_ref) to be attached to the offering or feature information to be created directly within the offering",
     })
     .optional(),
-  plans: z.array(zOfferingPlanAttributes).min(1).register(z.globalRegistry, {
+  plans: z.array(zBuildOfferingPlan).min(1).register(z.globalRegistry, {
     description: "Plan information to be created within the offering",
   }),
   pricing_options: z
@@ -2884,7 +3026,7 @@ export const zOfferingPlanWritable = z.object({
   id: zUuid.optional(),
   type: zSubscriptionOfferingPlanType,
   attributes: zOfferingPlanResponseAttributes,
-  relationships: zRelationships.optional(),
+  relationships: zPlanRelationships.optional(),
   meta: zPlanMetaWritable,
 })
 
@@ -4372,6 +4514,22 @@ export const zListImportJobsResponse = z
 
 export const zCreateImportBody = z.object({
   external_ref: zExternalRef.optional(),
+  mode: z
+    .enum(["create", "upsert"])
+    .register(z.globalRegistry, {
+      description:
+        "How the import treats records that already exist. The default is `create`.\n- **create** - Records that already exist are skipped.\n- **upsert** - Features and offerings that match an existing `external_ref` are updated.\n",
+    })
+    .optional()
+    .default("create"),
+  events: z
+    .enum(["none", "updates", "all"])
+    .register(z.globalRegistry, {
+      description:
+        "Which events the import emits for features and offerings. The default is `none`.\n- **none** - No events are emitted.\n- **updates** - An `updated` event is emitted for each updated record.\n- **all** - An event is emitted for each created and each updated record.\n",
+    })
+    .optional()
+    .default("none"),
   import_file: z.string().register(z.globalRegistry, {
     description: "The JSONL file you want to upload.",
   }),

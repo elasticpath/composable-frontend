@@ -7195,6 +7195,16 @@ export const zRelationships = z.unknown().register(z.globalRegistry, {
 })
 
 /**
+ * The type of the related resource. This is always `main_image`.
+ */
+export const zPlanMainImageType = z
+  .literal("main_image")
+  .register(z.globalRegistry, {
+    description:
+      "The type of the related resource. This is always `main_image`.",
+  })
+
+/**
  * Links are used to allow you, as an API consumer, to move between requests. Single entities use a self parameter with a link to that specific resource. Sometimes, there aren’t enough entities for a project to fill multiple pages. In this situation, we return some defaults, instead of expecting you to check for these special cases.
  *
  * - current - Always the current page.
@@ -7679,12 +7689,6 @@ export const zOfferingPlanAttributes = zPlanAttributes.and(
   zOfferingPlanExtraAttributes,
 )
 
-export const zOfferingPlanCreate = z.object({
-  type: zSubscriptionOfferingPlanType,
-  attributes: zOfferingPlanAttributes,
-  relationships: zRelationships.optional(),
-})
-
 export const zOfferingPlanResponseExtraAttributes = z.object({
   feature_configurations: z
     .record(z.string(), zFeaturePlanConfiguration)
@@ -7821,10 +7825,6 @@ export const zOfferingUpdateAttributes = z.object({
   description: z.string().max(1024).nullish(),
 })
 
-export const zEmbeddedOfferingPlanExtraAttributes = z.object({
-  custom_attributes: zPlanCustomAttributes.optional(),
-})
-
 export const zSelectedMetaAttributes = z.object({
   selected: z
     .boolean()
@@ -7837,10 +7837,6 @@ export const zSelectedMetaAttributes = z.object({
 export const zSelectedMeta = z.object({
   meta: zSelectedMetaAttributes.optional(),
 })
-
-export const zPlanAttributesAndSelectedMeta = zPlanAttributes
-  .and(zSelectedMeta)
-  .and(zEmbeddedOfferingPlanExtraAttributes)
 
 /**
  * This represents the type of resource object being returned. Always `subscription_state`.
@@ -8175,8 +8171,39 @@ export const zNullablePaymentAuthority = z
   )
   .nullable()
 
+/**
+ * How the import treats records that already exist. The default is `create`.
+ * - **create** - Records that already exist are skipped.
+ * - **upsert** - Features and offerings that match an existing `external_ref` are updated.
+ *
+ */
+export const zImportMode = z
+  .enum(["create", "upsert"])
+  .register(z.globalRegistry, {
+    description:
+      "How the import treats records that already exist. The default is `create`.\n- **create** - Records that already exist are skipped.\n- **upsert** - Features and offerings that match an existing `external_ref` are updated.\n",
+  })
+  .default("create")
+
+/**
+ * Which events the import emits for features and offerings. The default is `none`.
+ * - **none** - No events are emitted.
+ * - **updates** - An `updated` event is emitted for each updated record.
+ * - **all** - An event is emitted for each created and each updated record.
+ *
+ */
+export const zImportEvents = z
+  .enum(["none", "updates", "all"])
+  .register(z.globalRegistry, {
+    description:
+      "Which events the import emits for features and offerings. The default is `none`.\n- **none** - No events are emitted.\n- **updates** - An `updated` event is emitted for each updated record.\n- **all** - An event is emitted for each created and each updated record.\n",
+  })
+  .default("none")
+
 export const zImportAttributes = z.object({
   external_ref: zExternalRef.optional(),
+  mode: zImportMode,
+  events: zImportEvents,
   status: z
     .enum(["pending", "started", "success", "failed"])
     .register(z.globalRegistry, {
@@ -8218,6 +8245,26 @@ export const zImportRecords = z
         description: "The total number of subscriptions imported.",
       }),
     }),
+    updated: z
+      .object({
+        subscription_feature: z.int().register(z.globalRegistry, {
+          description: "The total number of features updated.",
+        }),
+        subscription_subscriber: z.int().register(z.globalRegistry, {
+          description: "Always 0, because an import never updates subscribers.",
+        }),
+        subscription_offering: z.int().register(z.globalRegistry, {
+          description: "The total number of offerings updated.",
+        }),
+        subscription: z.int().register(z.globalRegistry, {
+          description:
+            "Always 0, because an import never updates subscriptions.",
+        }),
+      })
+      .register(z.globalRegistry, {
+        description:
+          "The number of existing records that an import with `mode` set to `upsert` updated.",
+      }),
   })
   .register(z.globalRegistry, {
     description:
@@ -9080,6 +9127,64 @@ export const zSubscriptionImportError = z.object({
   meta: zSubscriptionImportErrorMeta,
 })
 
+/**
+ * The file that is the main image of the plan.
+ */
+export const zPlanMainImageRelationshipData = z
+  .object({
+    type: zPlanMainImageType,
+    id: zSubscriptionsUuid,
+  })
+  .register(z.globalRegistry, {
+    description: "The file that is the main image of the plan.",
+  })
+
+/**
+ * The main image of the plan, as a file in the Files service. Subscriptions stores and returns only the file ID. To show the image, get the file from the Files API by this ID and use its `link.href`. A plan cannot have both this relationship and the `main_image` URL attribute.
+ */
+export const zPlanMainImageRelationship = z
+  .object({
+    data: zPlanMainImageRelationshipData.optional(),
+  })
+  .register(z.globalRegistry, {
+    description:
+      "The main image of the plan, as a file in the Files service. Subscriptions stores and returns only the file ID. To show the image, get the file from the Files API by this ID and use its `link.href`. A plan cannot have both this relationship and the `main_image` URL attribute.",
+  })
+
+/**
+ * The file that is the main image of the plan, or `null` to remove it.
+ */
+export const zPlanMainImageUpdateRelationshipData = z
+  .object({
+    type: zPlanMainImageType,
+    id: zSubscriptionsUuid,
+  })
+  .nullable()
+
+/**
+ * The main image of the plan, as a file in the Files service. Set `data` to `null` to remove the relationship. A plan cannot have both this relationship and the `main_image` URL attribute, so to switch from the URL, set the attribute to `null` in the same request.
+ */
+export const zPlanMainImageUpdateRelationship = z
+  .object({
+    data: zPlanMainImageUpdateRelationshipData.optional(),
+  })
+  .register(z.globalRegistry, {
+    description:
+      "The main image of the plan, as a file in the Files service. Set `data` to `null` to remove the relationship. A plan cannot have both this relationship and the `main_image` URL attribute, so to switch from the URL, set the attribute to `null` in the same request.",
+  })
+
+/**
+ * The relationships of a plan to update. Leave out `main_image` to keep the plan's main image relationship as it is.
+ */
+export const zPlanUpdateRelationships = z
+  .object({
+    main_image: zPlanMainImageUpdateRelationship.optional(),
+  })
+  .register(z.globalRegistry, {
+    description:
+      "The relationships of a plan to update. Leave out `main_image` to keep the plan's main image relationship as it is.",
+  })
+
 export const zRelationshipData = z.object({
   id: zSubscriptionsUuid,
   type: z.string().register(z.globalRegistry, {
@@ -9228,47 +9333,6 @@ export const zProrationPolicyUpdateRelationshipAttributes = z
   })
   .nullable()
 
-export const zBuildOffering = z.object({
-  external_ref: zExternalRef.optional(),
-  name: z.string().min(3).max(1024).register(z.globalRegistry, {
-    description: "The name of the offering.",
-  }),
-  description: z
-    .string()
-    .max(1024)
-    .register(z.globalRegistry, {
-      description: "The offering description to display to customers.",
-    })
-    .optional(),
-  proration_policy_id: z
-    .string()
-    .register(z.globalRegistry, {
-      description: "The unique ID or external ref of the proration policy",
-    })
-    .optional(),
-  configured_features: zOfferingBuildConfiguredFeatures.optional(),
-  pricing_option_associations:
-    zOfferingBuildPricingOptionAssociations.optional(),
-  features: z
-    .array(z.union([zExternalRef, zFeatureAttributes, zSubscriptionsUuid]))
-    .min(1)
-    .register(z.globalRegistry, {
-      description:
-        "Either references of existing features (id or external_ref) to be attached to the offering or feature information to be created directly within the offering",
-    })
-    .optional(),
-  plans: z.array(zOfferingPlanAttributes).min(1).register(z.globalRegistry, {
-    description: "Plan information to be created within the offering",
-  }),
-  pricing_options: z
-    .array(zPricingOptionAttributes)
-    .min(1)
-    .register(z.globalRegistry, {
-      description:
-        "Pricing options information to be created within the offering",
-    }),
-})
-
 export const zOffering = z.object({
   id: zSubscriptionsUuid.optional(),
   type: zSubscriptionOfferingType,
@@ -9281,6 +9345,7 @@ export const zOfferingPlanUpdate = z.object({
   id: zSubscriptionsUuid,
   type: zSubscriptionOfferingPlanType,
   attributes: zOfferingPlanUpdateAttributes,
+  relationships: zPlanUpdateRelationships.optional(),
 })
 
 export const zOfferingFeatureUpdate = z.object({
@@ -9297,14 +9362,6 @@ export const zOfferingFeature = z.object({
   meta: zFeatureMeta,
 })
 
-export const zOfferingPlan = z.object({
-  id: zSubscriptionsUuid.optional(),
-  type: zSubscriptionOfferingPlanType,
-  attributes: zOfferingPlanResponseAttributes,
-  relationships: zRelationships.optional(),
-  meta: zPlanMeta,
-})
-
 export const zOfferingPricingOptionUpdate = z.object({
   id: zSubscriptionsUuid,
   type: zSubscriptionOfferingPricingOptionType,
@@ -9318,14 +9375,6 @@ export const zOfferingPricingOption = z.object({
   relationships: zRelationships.optional(),
   meta: zOfferingPricingOptionMeta,
 })
-
-export const zOfferingIncludes = z
-  .object({
-    features: z.array(zOfferingFeature).optional(),
-    plans: z.array(zOfferingPlan).optional(),
-    pricing_options: z.array(zOfferingPricingOption).optional(),
-  })
-  .readonly()
 
 /**
  * A list of feature IDs to attach to the offering. See [**List Features**](/docs/api/subscriptions/list-features).
@@ -9386,13 +9435,6 @@ export const zSubscriptionUpdate = z.object({
   type: zSubscriptionType,
   attributes: zSubscriptionUpdateAttributes,
 })
-
-export const zSubscriptionIncludes = z
-  .object({
-    plans: z.array(zOfferingPlan).optional(),
-    pricing_options: z.array(zOfferingPricingOption).optional(),
-  })
-  .readonly()
 
 export const zSubscriptionAttributes = z.object({
   external_ref: zExternalRef.optional(),
@@ -9476,70 +9518,6 @@ export const zSubscriptionMeta = z
       .optional(),
   })
   .readonly()
-
-export const zBuildSubscription = z.object({
-  external_ref: zExternalRef.optional(),
-  account_id: zSubscriptionsUuid,
-  address_id: zSubscriptionsUuid.optional(),
-  offering_external_ref: zExternalRef.optional(),
-  offering_id: zSubscriptionsUuid.optional(),
-  plan_id: zSubscriptionsUuid.optional(),
-  pricing_option_id: zSubscriptionsUuid.optional(),
-  currency: zCurrencyIdentifier,
-  payment_authority: zCreatePaymentAuthority.optional(),
-  manual_payments: zManualPayments,
-  name: z.string().min(3).max(1024),
-  email: z.email().min(3).max(1024),
-  pending: z
-    .boolean()
-    .register(z.globalRegistry, {
-      description:
-        "Whether a subscription is pending activation or not. See [Creating a pending subscription](/docs/api/subscriptions/subscriptions#creating-a-pending-subscription).",
-    })
-    .optional(),
-  first_invoice_paid: z
-    .boolean()
-    .register(z.globalRegistry, {
-      description:
-        "Indicates that payment for the first billing period of the subscription has already been taken. As well as creating the subscription a settled invoice is created to cover the first period.",
-    })
-    .optional(),
-  started_at: z
-    .string()
-    .register(z.globalRegistry, {
-      description:
-        "When importing an active subscription from an existing system you can specify the date and time of the start of the most recent period. This may only be supplied when `first_invoice_paid` is true. As well as creating the subscription a settled invoice is created to cover the correct billing period.",
-    })
-    .optional(),
-  override_first_period_end_date: z.iso
-    .datetime()
-    .register(z.globalRegistry, {
-      description:
-        "Optional. May only be set when `started_at` is set. When supplied, overrides the default first billing period end (start + 1 interval). The first billing period runs from the subscription start date to this date. The subscriber is charged the standard period price for the first period. Subsequent billing periods start from this date. Must be after the subscription start date.",
-    })
-    .optional(),
-  offering: zOfferingAttributes.optional(),
-  features: z
-    .array(z.union([zExternalRef, zFeatureAttributes, zSubscriptionsUuid]))
-    .min(1)
-    .register(z.globalRegistry, {
-      description:
-        "Either references of existing features (id or external_ref) to be attached to the offering or feature information to be created directly within the offering",
-    })
-    .optional(),
-  plans: z.array(zPlanAttributesAndSelectedMeta).min(1).optional(),
-  pricing_options: z
-    .array(zPricingOptionAttributesAndSelectedMeta)
-    .min(1)
-    .optional(),
-  configured_features: zOfferingBuildConfiguredFeatures.optional(),
-  pricing_option_associations:
-    zOfferingBuildPricingOptionAssociations.optional(),
-  selected_plan: zExternalRef.optional(),
-  selected_pricing_option: zExternalRef.optional(),
-  order: zBuildSubscriptionOrder.optional(),
-  meta: zSubscriptionMeta.optional(),
-})
 
 export const zSubscription = z.object({
   id: zSubscriptionsUuid.optional(),
@@ -9881,6 +9859,170 @@ export const zRelationship = z.union([
   zSubscriptionsSingleRelationship,
   zManyRelationship,
 ])
+
+/**
+ * The relationships of a plan. A plan can hold its main image as a `main_image` relationship to a file in the Files service, instead of the `main_image` URL attribute.
+ */
+export const zPlanRelationships = z
+  .object({
+    main_image: zPlanMainImageRelationship.optional(),
+  })
+  .register(z.globalRegistry, {
+    description:
+      "The relationships of a plan. A plan can hold its main image as a `main_image` relationship to a file in the Files service, instead of the `main_image` URL attribute.",
+  })
+
+export const zOfferingPlanCreate = z.object({
+  type: zSubscriptionOfferingPlanType,
+  attributes: zOfferingPlanAttributes,
+  relationships: zPlanRelationships.optional(),
+})
+
+/**
+ * A plan to create within the offering. It holds the plan attributes and, optionally, the plan relationships.
+ */
+export const zBuildOfferingPlan = zOfferingPlanAttributes.and(
+  z.object({
+    relationships: zPlanRelationships.optional(),
+  }),
+)
+
+export const zBuildOffering = z.object({
+  external_ref: zExternalRef.optional(),
+  name: z.string().min(3).max(1024).register(z.globalRegistry, {
+    description: "The name of the offering.",
+  }),
+  description: z
+    .string()
+    .max(1024)
+    .register(z.globalRegistry, {
+      description: "The offering description to display to customers.",
+    })
+    .optional(),
+  proration_policy_id: z
+    .string()
+    .register(z.globalRegistry, {
+      description: "The unique ID or external ref of the proration policy",
+    })
+    .optional(),
+  configured_features: zOfferingBuildConfiguredFeatures.optional(),
+  pricing_option_associations:
+    zOfferingBuildPricingOptionAssociations.optional(),
+  features: z
+    .array(z.union([zExternalRef, zFeatureAttributes, zSubscriptionsUuid]))
+    .min(1)
+    .register(z.globalRegistry, {
+      description:
+        "Either references of existing features (id or external_ref) to be attached to the offering or feature information to be created directly within the offering",
+    })
+    .optional(),
+  plans: z.array(zBuildOfferingPlan).min(1).register(z.globalRegistry, {
+    description: "Plan information to be created within the offering",
+  }),
+  pricing_options: z
+    .array(zPricingOptionAttributes)
+    .min(1)
+    .register(z.globalRegistry, {
+      description:
+        "Pricing options information to be created within the offering",
+    }),
+})
+
+export const zOfferingPlan = z.object({
+  id: zSubscriptionsUuid.optional(),
+  type: zSubscriptionOfferingPlanType,
+  attributes: zOfferingPlanResponseAttributes,
+  relationships: zPlanRelationships.optional(),
+  meta: zPlanMeta,
+})
+
+export const zOfferingIncludes = z
+  .object({
+    features: z.array(zOfferingFeature).optional(),
+    plans: z.array(zOfferingPlan).optional(),
+    pricing_options: z.array(zOfferingPricingOption).optional(),
+  })
+  .readonly()
+
+export const zEmbeddedOfferingPlanExtraAttributes = z.object({
+  custom_attributes: zPlanCustomAttributes.optional(),
+  relationships: zPlanRelationships.optional(),
+})
+
+export const zPlanAttributesAndSelectedMeta = zPlanAttributes
+  .and(zSelectedMeta)
+  .and(zEmbeddedOfferingPlanExtraAttributes)
+
+export const zBuildSubscription = z.object({
+  external_ref: zExternalRef.optional(),
+  account_id: zSubscriptionsUuid,
+  address_id: zSubscriptionsUuid.optional(),
+  offering_external_ref: zExternalRef.optional(),
+  offering_id: zSubscriptionsUuid.optional(),
+  plan_id: zSubscriptionsUuid.optional(),
+  pricing_option_id: zSubscriptionsUuid.optional(),
+  currency: zCurrencyIdentifier,
+  payment_authority: zCreatePaymentAuthority.optional(),
+  manual_payments: zManualPayments,
+  name: z.string().min(3).max(1024),
+  email: z.email().min(3).max(1024),
+  pending: z
+    .boolean()
+    .register(z.globalRegistry, {
+      description:
+        "Whether a subscription is pending activation or not. See [Creating a pending subscription](/docs/api/subscriptions/subscriptions#creating-a-pending-subscription).",
+    })
+    .optional(),
+  first_invoice_paid: z
+    .boolean()
+    .register(z.globalRegistry, {
+      description:
+        "Indicates that payment for the first billing period of the subscription has already been taken. As well as creating the subscription a settled invoice is created to cover the first period.",
+    })
+    .optional(),
+  started_at: z
+    .string()
+    .register(z.globalRegistry, {
+      description:
+        "When importing an active subscription from an existing system you can specify the date and time of the start of the most recent period. This may only be supplied when `first_invoice_paid` is true. As well as creating the subscription a settled invoice is created to cover the correct billing period.",
+    })
+    .optional(),
+  override_first_period_end_date: z.iso
+    .datetime()
+    .register(z.globalRegistry, {
+      description:
+        "Optional. May only be set when `started_at` is set. When supplied, overrides the default first billing period end (start + 1 interval). The first billing period runs from the subscription start date to this date. The subscriber is charged the standard period price for the first period. Subsequent billing periods start from this date. Must be after the subscription start date.",
+    })
+    .optional(),
+  offering: zOfferingAttributes.optional(),
+  features: z
+    .array(z.union([zExternalRef, zFeatureAttributes, zSubscriptionsUuid]))
+    .min(1)
+    .register(z.globalRegistry, {
+      description:
+        "Either references of existing features (id or external_ref) to be attached to the offering or feature information to be created directly within the offering",
+    })
+    .optional(),
+  plans: z.array(zPlanAttributesAndSelectedMeta).min(1).optional(),
+  pricing_options: z
+    .array(zPricingOptionAttributesAndSelectedMeta)
+    .min(1)
+    .optional(),
+  configured_features: zOfferingBuildConfiguredFeatures.optional(),
+  pricing_option_associations:
+    zOfferingBuildPricingOptionAssociations.optional(),
+  selected_plan: zExternalRef.optional(),
+  selected_pricing_option: zExternalRef.optional(),
+  order: zBuildSubscriptionOrder.optional(),
+  meta: zSubscriptionMeta.optional(),
+})
+
+export const zSubscriptionIncludes = z
+  .object({
+    plans: z.array(zOfferingPlan).optional(),
+    pricing_options: z.array(zOfferingPricingOption).optional(),
+  })
+  .readonly()
 
 export const zStockType = z.literal("stock").default("stock")
 
@@ -15873,7 +16015,7 @@ export const zOfferingPlanWritable = z.object({
   id: zSubscriptionsUuid.optional(),
   type: zSubscriptionOfferingPlanType,
   attributes: zOfferingPlanResponseAttributes,
-  relationships: zRelationships.optional(),
+  relationships: zPlanRelationships.optional(),
   meta: zPlanMetaWritable,
 })
 
