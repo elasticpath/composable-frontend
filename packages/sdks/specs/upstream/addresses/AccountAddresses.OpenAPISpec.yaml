@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
-  version: 25.1126.6886238
-  x-version-timestamp: 2025-11-26T19:10:23Z
+  version: 26.1204.8618605
+  x-version-timestamp: 2026-12-04T18:10:35Z
   title: Addresses Introduction
   description: |
     The Addresses API allows you to organize account addresses. Addresses are a sub-resource of `account` resources, an account can have multiple addresses, such as home, work, and neighbour.
