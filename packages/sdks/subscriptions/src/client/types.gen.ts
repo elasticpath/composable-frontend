@@ -126,6 +126,56 @@ export type RelationshipsRequest = {
  */
 export type Relationships = unknown
 
+/**
+ * The relationships of a plan. A plan can hold its main image as a `main_image` relationship to a file in the Files service, instead of the `main_image` URL attribute.
+ */
+export type PlanRelationships = {
+  main_image?: PlanMainImageRelationship
+  [key: string]: Relationship | PlanMainImageRelationship | undefined
+}
+
+/**
+ * The main image of the plan, as a file in the Files service. Subscriptions stores and returns only the file ID. To show the image, get the file from the Files API by this ID and use its `link.href`. A plan cannot have both this relationship and the `main_image` URL attribute.
+ */
+export type PlanMainImageRelationship = {
+  data?: PlanMainImageRelationshipData
+}
+
+/**
+ * The file that is the main image of the plan.
+ */
+export type PlanMainImageRelationshipData = {
+  type: PlanMainImageType
+  id: Uuid
+}
+
+/**
+ * The type of the related resource. This is always `main_image`.
+ */
+export type PlanMainImageType = "main_image"
+
+/**
+ * The relationships of a plan to update. Leave out `main_image` to keep the plan's main image relationship as it is.
+ */
+export type PlanUpdateRelationships = {
+  main_image?: PlanMainImageUpdateRelationship
+}
+
+/**
+ * The main image of the plan, as a file in the Files service. Set `data` to `null` to remove the relationship. A plan cannot have both this relationship and the `main_image` URL attribute, so to switch from the URL, set the attribute to `null` in the same request.
+ */
+export type PlanMainImageUpdateRelationship = {
+  data?: PlanMainImageUpdateRelationshipData
+}
+
+/**
+ * The file that is the main image of the plan, or `null` to remove it.
+ */
+export type PlanMainImageUpdateRelationshipData = {
+  type: PlanMainImageType
+  id: Uuid
+} | null
+
 export type Relationship = SingleRelationship | ManyRelationship
 
 /**
@@ -389,7 +439,7 @@ export type PlanMeta = {
 export type OfferingPlanCreate = {
   type: SubscriptionOfferingPlanType
   attributes: OfferingPlanAttributes
-  relationships?: Relationships
+  relationships?: PlanRelationships
 }
 
 export type OfferingPlanAttributes = PlanAttributes &
@@ -403,6 +453,13 @@ export type OfferingPlanResponseAttributes = PlanResponseAttributes &
  */
 export type PlanCustomAttributes = {
   [key: string]: string
+}
+
+/**
+ * A plan to create within the offering. It holds the plan attributes and, optionally, the plan relationships.
+ */
+export type BuildOfferingPlan = OfferingPlanAttributes & {
+  relationships?: PlanRelationships
 }
 
 export type OfferingPlanExtraAttributes = {
@@ -792,7 +849,7 @@ export type BuildOffering = {
   /**
    * Plan information to be created within the offering
    */
-  plans: Array<OfferingPlanAttributes>
+  plans: Array<BuildOfferingPlan>
   /**
    * Pricing options information to be created within the offering
    */
@@ -829,6 +886,7 @@ export type OfferingPlanUpdate = {
   id: Uuid
   type: SubscriptionOfferingPlanType
   attributes: OfferingPlanUpdateAttributes
+  relationships?: PlanUpdateRelationships
 }
 
 /**
@@ -923,7 +981,7 @@ export type OfferingPlan = {
   id?: Uuid
   type: SubscriptionOfferingPlanType
   attributes: OfferingPlanResponseAttributes
-  relationships?: Relationships
+  relationships?: PlanRelationships
   meta: PlanMeta
 }
 
@@ -1071,6 +1129,7 @@ export type PlanAttributesAndSelectedMeta = PlanAttributes &
 
 export type EmbeddedOfferingPlanExtraAttributes = {
   custom_attributes?: PlanCustomAttributes
+  relationships?: PlanRelationships
 }
 
 export type SelectedMeta = {
@@ -1506,8 +1565,27 @@ export type Import = {
   meta: ImportMeta
 }
 
+/**
+ * How the import treats records that already exist. The default is `create`.
+ * - **create** - Records that already exist are skipped.
+ * - **upsert** - Features and offerings that match an existing `external_ref` are updated.
+ *
+ */
+export type ImportMode = "create" | "upsert"
+
+/**
+ * Which events the import emits for features and offerings. The default is `none`.
+ * - **none** - No events are emitted.
+ * - **updates** - An `updated` event is emitted for each updated record.
+ * - **all** - An event is emitted for each created and each updated record.
+ *
+ */
+export type ImportEvents = "none" | "updates" | "all"
+
 export type ImportAttributes = {
   external_ref?: ExternalRef
+  mode: ImportMode
+  events: ImportEvents
   /**
    * The status of job.
    * - **pending** - Commerce has received the request but is currently busy processing other requests.
@@ -1562,6 +1640,27 @@ export type ImportRecords = {
     subscription_offering: number
     /**
      * The total number of subscriptions imported.
+     */
+    subscription: number
+  }
+  /**
+   * The number of existing records that an import with `mode` set to `upsert` updated.
+   */
+  updated: {
+    /**
+     * The total number of features updated.
+     */
+    subscription_feature: number
+    /**
+     * Always 0, because an import never updates subscribers.
+     */
+    subscription_subscriber: number
+    /**
+     * The total number of offerings updated.
+     */
+    subscription_offering: number
+    /**
+     * Always 0, because an import never updates subscriptions.
      */
     subscription: number
   }
@@ -2370,7 +2469,7 @@ export type OfferingPlanWritable = {
   id?: Uuid
   type: SubscriptionOfferingPlanType
   attributes: OfferingPlanResponseAttributes
-  relationships?: Relationships
+  relationships?: PlanRelationships
   meta: PlanMetaWritable
 }
 
@@ -4857,6 +4956,21 @@ export type ListImportJobsResponse =
 export type CreateImportData = {
   body?: {
     external_ref?: ExternalRef
+    /**
+     * How the import treats records that already exist. The default is `create`.
+     * - **create** - Records that already exist are skipped.
+     * - **upsert** - Features and offerings that match an existing `external_ref` are updated.
+     *
+     */
+    mode?: "create" | "upsert"
+    /**
+     * Which events the import emits for features and offerings. The default is `none`.
+     * - **none** - No events are emitted.
+     * - **updates** - An `updated` event is emitted for each updated record.
+     * - **all** - An event is emitted for each created and each updated record.
+     *
+     */
+    events?: "none" | "updates" | "all"
     /**
      * The JSONL file you want to upload.
      */

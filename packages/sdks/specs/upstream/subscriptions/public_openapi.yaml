@@ -1,7 +1,7 @@
 openapi: 3.0.0
 info:
-  version: 26.1001.8242253
-  x-version-timestamp: 2026-10-01T12:24:43Z
+  version: 26.1123.8550294
+  x-version-timestamp: 2026-11-23T14:34:24Z
   title: Subscriptions Introduction
   description: |
     Elastic Path Subscriptions allows you to offer your customers subscriptions and recurring billing for your plans and services. Elastic Path Subscriptions gives you the flexibility to pause, update, or reactivate your subscription offerings, change subscription cycles and apply discounts.
@@ -212,11 +212,12 @@ tags:
     description: |
       Jobs are an asynchronous process that can be triggered manually or scheduled. 
 
-      There are three types of job:
+      There are the following types of job:
 
       - a billing run. Subscriptions generates an [**invoice**](/docs/api/subscriptions/invoices) when a billing run occurs. Billing runs generate invoices for the remaining billing cycles for each subscription. The invoice dates come from your pricing options. Billing runs are independent of payment runs.
       - a tax run. Invoices where `tax_required` is `true` will not have payment taken until a tax run has added the required tax to the invoice.
       - a payment run. The payment run identifies invoices that are outstanding and attempts to take payment for them. If the payment succeeds the the invoice is no longer outstanding. If the payment fails for any reason, then the invoice remains outstanding and is picked up by the next payment run to retry the payment.
+      - a subscription update. A subscription update changes the prices of many subscriptions in one request. See [**Subscription Update Jobs**](/docs/api/subscriptions/jobs#subscription-update-jobs).
 
       By scheduling billing and payment runs, you automate the process, reducing manual intervention and ensuring the jobs are run in a timely manner. See [**Schedules**](/docs/api/subscriptions/schedules).
 
@@ -249,6 +250,54 @@ tags:
       - `SubscriptionUpdateReport` - This report provides subscription update summaries such as subscriptions that were updated successfully and failed updates.
 
       See [Get a job](/docs/api/subscriptions/get-job) and [List jobs](/docs/api/subscriptions/list-jobs).
+
+      ### Subscription Update Jobs
+
+      A subscription update job changes the plan prices and pricing option prices of a set of subscriptions. You create a subscription update job manually with [Create a job](/docs/api/subscriptions/create-job) and a `job_type` of `subscription-update`. You cannot schedule a subscription update job.
+
+      You select the subscriptions to update in one of these ways:
+
+      - `offering_id` - updates all subscriptions for the offering. You can use `excluded_subscription_ids` to leave specific subscriptions out of the update.
+      - `subscription_ids` - updates only the subscriptions in the list.
+
+      You must provide either `offering_id` or `subscription_ids`, but not both. You cannot use `excluded_subscription_ids` with `subscription_ids`.
+
+      The `price_changes` object contains the new prices. You must provide at least one price change.
+
+      - `plan_prices` - a map of plan IDs to the new plan price in each currency.
+      - `pricing_option_prices` - a map of pricing option IDs to the new pricing option price. Each pricing option price contains either a `fixed_price` or a `base_price_percentage`, but not both.
+
+      ```json
+      {
+        "data": {
+          "type": "subscription_job",
+          "attributes": {
+            "job_type": "subscription-update",
+            "offering_id": "11111111-2222-3333-4444-555555555555",
+            "excluded_subscription_ids": ["22222222-3333-4444-5555-666666666666"],
+            "price_changes": {
+              "plan_prices": {
+                "197a11f4-d341-4594-9574-7fbfbe6a671d": {
+                  "USD": { "amount": 1200, "includes_tax": true }
+                }
+              },
+              "pricing_option_prices": {
+                "83f6b8e3-031c-4f2a-a1d7-b1c83cb5ac3c": { "base_price_percentage": 90 }
+              }
+            }
+          }
+        }
+      }
+      ```
+
+      A subscription update job does not change the price of the current billing period. The job stores the new prices on each subscription as a `pending_price_change`. The next billing run applies the pending price change when it creates the next invoice for the subscription. The billing run then adds the previous prices to the `price_update_history` of the subscription. Notifications and prorations that occur before the next invoice use the pending prices.
+
+      A subscription update job has the following characteristics:
+
+      - The job skips closed subscriptions. Cancelled, paused, and suspended subscriptions receive the pending price change, because they can be resumed. The pending price change stays on the subscription until the subscription is resumed and a billing run creates its next invoice.
+      - The job validates the price changes against each subscription. A plan ID or pricing option ID must exist in the offering of the subscription. After the change, every pricing option in the offering must have a price in the currency of the subscription. If a subscription fails validation, the job does not update that subscription and continues with the other subscriptions. The `SubscriptionUpdateReport` counts each failure in `subscription_failures`.
+      - If a subscription already has a pending price change, a new subscription update job replaces it. The pending price changes are not merged.
+      - Each updated subscription generates a `subscription.updated` event.
   - name: Imports
     description: |
       You can import subscription features, subscribers, offerings and subscriptions using Subscriptions Import. This is useful if you want to import subscriptions from an external system into Elastic Path Subscriptions. 
@@ -267,7 +316,37 @@ tags:
 
       - Subscriptions imports are asynchronous and are processed one at a time. You can continue to send import requests, but these are queued. 
 
-      - The API works on a "best endeavours" approach. In other words, the API does its best to create the subscription objects based on the file that you provide. 
+      - The API works on a "best endeavours" approach. In other words, the API does its best to create the subscription objects based on the file that you provide.
+
+      ### Import modes
+
+      The `mode` field of an import request sets how the import treats records that already exist. The default is `create`. In `create` mode, the import skips a feature or offering when its `external_ref` already exists in your store.
+
+      In both modes, the import skips a subscription line when its `external_ref` already exists, or when an earlier line in the same file has the same `external_ref`. The import reports an error for each skipped line, and the rest of the file is still processed.
+
+      In `upsert` mode, a feature or offering line with an `external_ref` that matches an existing record in your store updates that record. Any other line creates a new record. Upsert applies to features and offerings only. The import never updates subscribers or subscriptions. If a record changes through the API after the import reads it, the line fails and the change through the API is kept.
+
+      When a line updates a record, these rules apply:
+
+      - An attribute that the line omits keeps its current value.
+      - An attribute that the line sets to `null` is cleared.
+      - For an offering, the import matches each plan and pricing option to a stored one by `external_ref`. A matched item is updated and keeps its ID. An unmatched item is added. A stored item that the line omits is kept.
+      - For each plan that the line names in `pricing_option_associations` or `configured_features`, the import sets the pricing options or feature configurations of that plan to exactly the values in the line. A pricing option that the plan had before and the line does not list is no longer linked to that plan. Other plans keep their pricing options and feature configurations.
+      - The `feature_configurations` of a matched plan in the line follow the plan update rules of the API. Each listed feature configuration is set, and a `null` value removes it.
+      - An error about a plan or pricing option names its position in the line, for example `plans[0].price_units.amount`.
+      - The `lead_time` of a matched pricing option must fit inside the billing interval that the option has after the line is applied.
+      - A referenced feature is copied as the import reads it. A change to that feature through the API while the line is applied is not part of the copy. The next import of the line copies it.
+      - Every plan and pricing option in an offering line that updates an existing offering must have an `external_ref`, and each `external_ref` must be unique within the offering. If not, the line fails.
+      - The import validates the merged offering before it saves any change. A matched plan or pricing option follows the same rules as an update through the API, including the length and value limits of its attributes. If the merged offering is not valid, the line fails and the offering does not change.
+      - If the line sets to `null` an attribute that an update through the API cannot clear, such as `name`, the line fails.
+      - An inline feature in the line replaces the inline feature that has the same `external_ref`. An inline feature without an `external_ref` is added each time the line is imported.
+      - When a referenced or inline feature changes, every plan configuration of that feature must still match its type and promotion tags. If not, the line fails. Set the plan in `configured_features` to fix the configuration in the same line.
+
+      The import job counts updated records under `updated` in the `records` meta of the import. Records that the import creates are counted as before.
+
+      ### Import events
+
+      The `events` field sets which events an import emits for features and offerings. The default is `none`, because one import can contain many lines. Use `updates` to emit an `updated` event for each updated record. Use `all` to also emit a `created` event for each created record. Subscriber `created` events are always emitted, whatever the `events` value.
 
       ### Subscriptions Import File
 
@@ -510,7 +589,7 @@ tags:
       | Resource | Action | Observable Key | Availability |
       | --- | --- | --- | --- |
       | Offering |  <ul><li>Created</li><li>Updated</li><li>Deleted</li></ul> | <ul><li>`subscription-offering.created`</li><li>`subscription-offering.updated`</li><li>`subscription-offering.deleted`</li></ul> | Store |
-      | Subscription | <ul><li>Created</li><li>Create-failed</li><li>Paused</li><li>Canceled</li><li>Pending-cancel</li><li>Pending-pause</li><li>Resumed</li><li>Closed</li></ul> | <ul><li>`subscription.created`</li><li>`subscription.create-failed`</li><li>`subscription.canceled`</li><li>`subscription.paused`</li><li>`subscription.pending_cancel`</li><li>`subscription.pending_pause`</li><li>`subscription.resumed`</li><li>`subscription.closed`</li></ul> | Store |
+      | Subscription | <ul><li>Created</li><li>Create-failed</li><li>Updated</li><li>Paused</li><li>Canceled</li><li>Pending-cancel</li><li>Pending-pause</li><li>Resumed</li><li>Closed</li></ul> | <ul><li>`subscription.created`</li><li>`subscription.create-failed`</li><li>`subscription.updated`</li><li>`subscription.canceled`</li><li>`subscription.paused`</li><li>`subscription.pending_cancel`</li><li>`subscription.pending_pause`</li><li>`subscription.resumed`</li><li>`subscription.closed`</li></ul> | Store |
       | Job | <ul><li>Created</li><li>Updated</li><li>Deleted</li></ul> | <ul><li>`subscription-job.created`</li><li>`subscription-job.updated`</li><li>`subscription-job.deleted`</li></ul> | Store |
       | Invoices | <ul><li>Created</li><li>Deleted</li></ul> | <ul><li>`subscription-invoice.created`</li><li>`subscription-invoice.deleted`</li></ul> | Store |
       | Schedule | <ul><li>Created</li><li>Updated</li><li>Deleted</li></ul> | <ul><li>`subscription-schedule.created`</li><li>`subscription-schedule.updated`</li><li>`subscription-schedule.deleted`</li></ul> | Store |
@@ -2033,10 +2112,39 @@ paths:
               properties:
                 external_ref:
                   $ref: '#/components/schemas/ExternalRef'
+                mode:
+                  type: string
+                  description: |
+                    How the import treats records that already exist. The default is `create`.
+                    - **create** - Records that already exist are skipped.
+                    - **upsert** - Features and offerings that match an existing `external_ref` are updated.
+                  enum:
+                    - create
+                    - upsert
+                  default: create
+                  example: upsert
+                events:
+                  type: string
+                  description: |
+                    Which events the import emits for features and offerings. The default is `none`.
+                    - **none** - No events are emitted.
+                    - **updates** - An `updated` event is emitted for each updated record.
+                    - **all** - An event is emitted for each created and each updated record.
+                  enum:
+                    - none
+                    - updates
+                    - all
+                  default: none
+                  example: updates
                 import_file:
                   description: The JSONL file you want to upload.
                   type: string
                   format: binary
+            encoding:
+              mode:
+                contentType: text/plain
+              events:
+                contentType: text/plain
       responses:
         '201':
           description: Success. The import was started.
@@ -3682,6 +3790,62 @@ components:
           data:
             type: offering-pricing-option
             id: 625fe958-7b4b-40a0-a2c0-dbb8f31eec0d
+    PlanRelationships:
+      description: The relationships of a plan. A plan can hold its main image as a `main_image` relationship to a file in the Files service, instead of the `main_image` URL attribute.
+      type: object
+      x-go-type: Relationships
+      properties:
+        main_image:
+          $ref: '#/components/schemas/PlanMainImageRelationship'
+      additionalProperties:
+        $ref: '#/components/schemas/Relationship'
+    PlanMainImageRelationship:
+      description: The main image of the plan, as a file in the Files service. Subscriptions stores and returns only the file ID. To show the image, get the file from the Files API by this ID and use its `link.href`. A plan cannot have both this relationship and the `main_image` URL attribute.
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PlanMainImageRelationshipData'
+    PlanMainImageRelationshipData:
+      description: The file that is the main image of the plan.
+      type: object
+      required:
+        - type
+        - id
+      properties:
+        type:
+          $ref: '#/components/schemas/PlanMainImageType'
+        id:
+          $ref: '#/components/schemas/UUID'
+    PlanMainImageType:
+      type: string
+      description: The type of the related resource. This is always `main_image`.
+      enum:
+        - main_image
+      example: main_image
+    PlanUpdateRelationships:
+      description: The relationships of a plan to update. Leave out `main_image` to keep the plan's main image relationship as it is.
+      type: object
+      properties:
+        main_image:
+          $ref: '#/components/schemas/PlanMainImageUpdateRelationship'
+    PlanMainImageUpdateRelationship:
+      description: The main image of the plan, as a file in the Files service. Set `data` to `null` to remove the relationship. A plan cannot have both this relationship and the `main_image` URL attribute, so to switch from the URL, set the attribute to `null` in the same request.
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PlanMainImageUpdateRelationshipData'
+    PlanMainImageUpdateRelationshipData:
+      description: The file that is the main image of the plan, or `null` to remove it.
+      type: object
+      nullable: true
+      required:
+        - type
+        - id
+      properties:
+        type:
+          $ref: '#/components/schemas/PlanMainImageType'
+        id:
+          $ref: '#/components/schemas/UUID'
     Relationship:
       anyOf:
         - $ref: '#/components/schemas/SingleRelationship'
@@ -4136,7 +4300,7 @@ components:
         attributes:
           $ref: '#/components/schemas/OfferingPlanAttributes'
         relationships:
-          $ref: '#/components/schemas/Relationships'
+          $ref: '#/components/schemas/PlanRelationships'
     OfferingPlanAttributes:
       allOf:
         - $ref: '#/components/schemas/PlanAttributes'
@@ -4152,6 +4316,14 @@ components:
       additionalProperties:
         type: string
         maxLength: 512
+    BuildOfferingPlan:
+      description: A plan to create within the offering. It holds the plan attributes and, optionally, the plan relationships.
+      allOf:
+        - $ref: '#/components/schemas/OfferingPlanAttributes'
+        - type: object
+          properties:
+            relationships:
+              $ref: '#/components/schemas/PlanRelationships'
     OfferingPlanExtraAttributes:
       properties:
         feature_configurations:
@@ -4813,7 +4985,7 @@ components:
           minItems: 1
           items:
             anyOf:
-              - $ref: '#/components/schemas/OfferingPlanAttributes'
+              - $ref: '#/components/schemas/BuildOfferingPlan'
         pricing_options:
           type: array
           description: Pricing options information to be created within the offering
@@ -4889,6 +5061,8 @@ components:
           $ref: '#/components/schemas/SubscriptionOfferingPlanType'
         attributes:
           $ref: '#/components/schemas/OfferingPlanUpdateAttributes'
+        relationships:
+          $ref: '#/components/schemas/PlanUpdateRelationships'
     FeatureConfigAccessAttributes:
       description: Configures an access feature against a plan in an offering, indicating that the referenced feature is a benefit of that plan.
       required:
@@ -5036,7 +5210,7 @@ components:
         attributes:
           $ref: '#/components/schemas/OfferingPlanResponseAttributes'
         relationships:
-          $ref: '#/components/schemas/Relationships'
+          $ref: '#/components/schemas/PlanRelationships'
         meta:
           $ref: '#/components/schemas/PlanMeta'
     OfferingPricingOptionUpdate:
@@ -5283,6 +5457,8 @@ components:
       properties:
         custom_attributes:
           $ref: '#/components/schemas/PlanCustomAttributes'
+        relationships:
+          $ref: '#/components/schemas/PlanRelationships'
     SelectedMeta:
       properties:
         meta:
@@ -6017,12 +6193,50 @@ components:
           $ref: '#/components/schemas/ImportAttributes'
         meta:
           $ref: '#/components/schemas/ImportMeta'
+    ImportMode:
+      type: string
+      description: |
+        How the import treats records that already exist. The default is `create`.
+        - **create** - Records that already exist are skipped.
+        - **upsert** - Features and offerings that match an existing `external_ref` are updated.
+      enum:
+        - create
+        - upsert
+      default: create
+      example: upsert
+      x-go-type: model.ImportMode
+      x-go-type-import:
+        name: model
+        path: gitlab.elasticpath.com/commerce-cloud/subscriptions.svc/internal/domain/model
+    ImportEvents:
+      type: string
+      description: |
+        Which events the import emits for features and offerings. The default is `none`.
+        - **none** - No events are emitted.
+        - **updates** - An `updated` event is emitted for each updated record.
+        - **all** - An event is emitted for each created and each updated record.
+      enum:
+        - none
+        - updates
+        - all
+      default: none
+      example: updates
+      x-go-type: model.ImportEvents
+      x-go-type-import:
+        name: model
+        path: gitlab.elasticpath.com/commerce-cloud/subscriptions.svc/internal/domain/model
     ImportAttributes:
       required:
         - status
+        - mode
+        - events
       properties:
         external_ref:
           $ref: '#/components/schemas/ExternalRef'
+        mode:
+          $ref: '#/components/schemas/ImportMode'
+        events:
+          $ref: '#/components/schemas/ImportEvents'
         status:
           type: string
           description: |
@@ -6060,6 +6274,7 @@ components:
       required:
         - uploaded
         - imported
+        - updated
       properties:
         uploaded:
           type: object
@@ -6103,6 +6318,31 @@ components:
               description: The total number of subscriptions imported.
               type: integer
               example: 45090
+          required:
+            - subscription_feature
+            - subscription_subscriber
+            - subscription_offering
+            - subscription
+        updated:
+          type: object
+          description: The number of existing records that an import with `mode` set to `upsert` updated.
+          properties:
+            subscription_feature:
+              description: The total number of features updated.
+              type: integer
+              example: 12
+            subscription_subscriber:
+              description: Always 0, because an import never updates subscribers.
+              type: integer
+              example: 0
+            subscription_offering:
+              description: The total number of offerings updated.
+              type: integer
+              example: 3
+            subscription:
+              description: Always 0, because an import never updates subscriptions.
+              type: integer
+              example: 0
           required:
             - subscription_feature
             - subscription_subscriber

@@ -295,8 +295,8 @@ describe("the subscriptions tools on an MCP server", () => {
   })
 
   it.each([
-    ["subscriptions_create_subscription", 26_900],
-    ["subscriptions_build_offering", 12_800],
+    ["subscriptions_create_subscription", 27_500],
+    ["subscriptions_build_offering", 13_700],
     ["subscriptions_create_job", 7_500],
   ])("lists the input schema of %s in at most %i characters", (name, limit) => {
     const tool = listed.find((candidate) => candidate.name === name)!
