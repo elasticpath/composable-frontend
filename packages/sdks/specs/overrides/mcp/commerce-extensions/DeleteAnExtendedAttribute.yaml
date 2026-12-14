@@ -1,0 +1,5 @@
+x-mcp-description: >-
+  Deletes an Extended Attribute of a resource type by its ID. Returns no
+  content on success. Values already stored on resources are not removed and
+  still count toward the resource type's limit. Creating an Extended Attribute
+  with the same slug again applies it to those stored values.

@@ -436,23 +436,28 @@ apis:
           CreateACustomAPIEntry: ../overrides/mcp/commerce-extensions/CreateACustomAPIEntry.yaml
           CreateACustomEntrySettings: ../overrides/mcp/commerce-extensions/CreateACustomEntrySettings.yaml
           CreateACustomField: ../overrides/mcp/commerce-extensions/CreateACustomField.yaml
+          CreateAnExtendedAttribute: ../overrides/mcp/commerce-extensions/CreateAnExtendedAttribute.yaml
           DeleteACustomApi: ../overrides/mcp/commerce-extensions/DeleteACustomApi.yaml
           DeleteACustomEntry: ../overrides/mcp/commerce-extensions/DeleteACustomEntry.yaml
           DeleteACustomEntrySettings: ../overrides/mcp/commerce-extensions/DeleteACustomEntrySettings.yaml
           DeleteACustomField: ../overrides/mcp/commerce-extensions/DeleteACustomField.yaml
+          DeleteAnExtendedAttribute: ../overrides/mcp/commerce-extensions/DeleteAnExtendedAttribute.yaml
           GetACustomApi: ../overrides/mcp/commerce-extensions/GetACustomApi.yaml
           GetACustomEntry: ../overrides/mcp/commerce-extensions/GetACustomEntry.yaml
           GetACustomEntrySettings: ../overrides/mcp/commerce-extensions/GetACustomEntrySettings.yaml
           GetACustomField: ../overrides/mcp/commerce-extensions/GetACustomField.yaml
+          GetAnExtendedAttribute: ../overrides/mcp/commerce-extensions/GetAnExtendedAttribute.yaml
           GetCustomEntriesSettings: ../overrides/mcp/commerce-extensions/GetCustomEntriesSettings.yaml
           GetOpenAPISpecification: ../overrides/mcp/commerce-extensions/GetOpenAPISpecification.yaml
           ListCustomAPIEntries: ../overrides/mcp/commerce-extensions/ListCustomAPIEntries.yaml
           ListCustomAPIs: ../overrides/mcp/commerce-extensions/ListCustomAPIs.yaml
           ListCustomFields: ../overrides/mcp/commerce-extensions/ListCustomFields.yaml
+          ListExtendedAttributes: ../overrides/mcp/commerce-extensions/ListExtendedAttributes.yaml
           PutACustomEntrySettings: ../overrides/mcp/commerce-extensions/PutACustomEntrySettings.yaml
           UpdateACustomApi: ../overrides/mcp/commerce-extensions/UpdateACustomApi.yaml
           UpdateACustomEntry: ../overrides/mcp/commerce-extensions/UpdateACustomEntry.yaml
           UpdateACustomField: ../overrides/mcp/commerce-extensions/UpdateACustomField.yaml
+          UpdateAnExtendedAttribute: ../overrides/mcp/commerce-extensions/UpdateAnExtendedAttribute.yaml
   rule-promotions-standalone@v1:
     output: ../bundled/rule-promotions_standalone.yaml
     root: ../rule-promotions.yaml
