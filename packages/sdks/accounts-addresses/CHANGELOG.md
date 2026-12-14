@@ -1,5 +1,11 @@
 # @epcc-sdk/sdks-accounts-addresses
 
+## 0.4.2
+
+### Patch Changes
+
+- 2ab92dd2: Regenerate from the upstream `account-addresses` spec (spec version 26.1204.8618605, published 2026-12-04T18:10:35Z).
+
 ## 0.4.1
 
 ### Patch Changes

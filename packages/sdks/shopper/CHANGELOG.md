@@ -1,5 +1,17 @@
 # @epcc-sdk/sdks-shopper
 
+## 0.16.0
+
+### Minor Changes
+
+- 75e26a24: Regenerate from the upstream `subscriptions` spec (spec version 26.1123.8550294, published 2026-11-23T14:34:24Z).
+
+  Adds 20 exported symbols.
+
+### Patch Changes
+
+- 2ab92dd2: Regenerate from the upstream `account-addresses` spec (spec version 26.1204.8618605, published 2026-12-04T18:10:35Z).
+
 ## 0.15.0
 
 ### Minor Changes
