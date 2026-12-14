@@ -1,0 +1,5 @@
+x-mcp-description: >-
+  Lists the Extended Attributes of one resource type (order or order_item). Use
+  it to see which keys a resource accepts under extended_attributes and the
+  rules for each value. Filter by id, name, slug, field_type, created_at or
+  updated_at, sort, and page.

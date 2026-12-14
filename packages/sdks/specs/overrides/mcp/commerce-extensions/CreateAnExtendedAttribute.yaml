@@ -1,0 +1,7 @@
+x-mcp-description: >-
+  Creates an Extended Attribute, a typed attribute that resources of one
+  resource type (order or order_item) can carry under extended_attributes,
+  keyed by its slug. Provide a name, description, slug, field_type (string,
+  integer, float, boolean or date) and searchable, plus optional validation
+  rules. The slug and field_type cannot be changed later. A slug already in use
+  for the resource type returns a 409.

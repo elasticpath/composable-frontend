@@ -1,0 +1,6 @@
+x-mcp-description: >-
+  Updates an Extended Attribute of a resource type by its ID. Only the fields
+  you send change, and validation is merged key by key; set a constraint to
+  null to clear it. You cannot change the slug or field_type. The change
+  applies to later writes only; values already stored on resources stay as
+  they are.

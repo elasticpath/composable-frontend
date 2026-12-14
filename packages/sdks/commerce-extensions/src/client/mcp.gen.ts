@@ -981,7 +981,7 @@ export const listExtendedAttributesTool = (options?: ToolOptions) => {
     config: {
       title: "List Extended Attributes",
       description:
-        "List Extended Attributes. Retrieves a list of the Extended Attributes for the resource type in the path.",
+        "Lists the Extended Attributes of one resource type (order or order_item). Use it to see which keys a resource accepts under extended_attributes and the rules for each value. Filter by id, name, slug, field_type, created_at or updated_at, sort, and page.",
       inputSchema: listExtendedAttributesInput,
       annotations: {
         readOnlyHint: true,
@@ -1038,7 +1038,7 @@ export const createAnExtendedAttributeTool = (options?: ToolOptions) => {
     config: {
       title: "Create an Extended Attribute",
       description:
-        "Create an Extended Attribute. Create an Extended Attribute for the resource type in the path. `resource_type` is taken from the path and ignored if sent in the body; the response carries it. The response's `validation` holds only the block for the Extended Attribute's `field_type`, with every constraint present and `null` where none is set.",
+        "Creates an Extended Attribute, a typed attribute that resources of one resource type (order or order_item) can carry under extended_attributes, keyed by its slug. Provide a name, description, slug, field_type (string, integer, float, boolean or date) and searchable, plus optional validation rules. The slug and field_type cannot be changed later. A slug already in use for the resource type returns a 409.",
       inputSchema: createAnExtendedAttributeInput,
       annotations: {
         readOnlyHint: false,
@@ -1091,7 +1091,7 @@ export const deleteAnExtendedAttributeTool = (options?: ToolOptions) => {
     config: {
       title: "Delete an Extended Attribute",
       description:
-        "Delete an Extended Attribute. Delete an Extended Attribute. An Extended Attribute can be deleted while resources still hold values for it. Those values are not removed, and reads keep returning them. An update to the resource keeps the stored value, and it still counts toward the resource type's limit. Sending `null` for its key removes it; any other value for its key is ignored.",
+        "Deletes an Extended Attribute of a resource type by its ID. Returns no content on success. Values already stored on resources are not removed and still count toward the resource type's limit. Creating an Extended Attribute with the same slug again applies it to those stored values.",
       inputSchema: deleteAnExtendedAttributeInput,
       annotations: {
         readOnlyHint: false,
@@ -1140,7 +1140,8 @@ export const getAnExtendedAttributeTool = (options?: ToolOptions) => {
     name: "commerce_extensions_get_an_extended_attribute" as const,
     config: {
       title: "Get an Extended Attribute",
-      description: "Get an Extended Attribute.",
+      description:
+        "Gets one Extended Attribute of a resource type by its ID, including its slug, field_type, whether it is searchable and its validation rules.",
       inputSchema: getAnExtendedAttributeInput,
       annotations: {
         readOnlyHint: true,
@@ -1206,7 +1207,7 @@ export const updateAnExtendedAttributeTool = (options?: ToolOptions) => {
     config: {
       title: "Update an Extended Attribute",
       description:
-        "Update an Extended Attribute. Update an Extended Attribute. Only the fields you send are changed.",
+        "Updates an Extended Attribute of a resource type by its ID. Only the fields you send change, and validation is merged key by key; set a constraint to null to clear it. You cannot change the slug or field_type. The change applies to later writes only; values already stored on resources stay as they are.",
       inputSchema: updateAnExtendedAttributeInput,
       annotations: {
         readOnlyHint: false,
