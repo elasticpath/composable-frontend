@@ -864,6 +864,394 @@ export type CustomApiEntry = {
 }
 
 /**
+ * The resource type the Extended Attribute applies to.
+ */
+export type ExtendedAttributeResourceType = "order" | "order_item"
+
+/**
+ * The key the value is stored under in the resource's `extended_attributes` object. Uses only lowercase letters, numbers, underscores and hyphens.
+ *
+ */
+export type ExtendedAttributeSlug = string
+
+/**
+ * Specifies the type of the value.
+ */
+export type ExtendedAttributeFieldType =
+  | "string"
+  | "integer"
+  | "boolean"
+  | "float"
+  | "date"
+
+/**
+ * When `true`, the value can be used to filter the resource type's list endpoint. At most 10 Extended Attributes per resource type can be searchable. Turning this on does not make values already stored filterable; a resource's values become filterable the next time an update sends at least one key in `extended_attributes`. See [Changing an Extended Attribute](/docs/api/commerce-extensions/extended-attributes#changing-an-extended-attribute).
+ *
+ */
+export type ExtendedAttributeSearchable = boolean
+
+export type BaseExtendedAttribute = {
+  /**
+   * The unique identifier for the Extended Attribute.
+   */
+  id: string
+  /**
+   * Specifies the type of the resource object, `extended_attribute` for an Extended Attribute.
+   */
+  type: "extended_attribute"
+  readonly resource_type: ExtendedAttributeResourceType
+  /**
+   * Specifies the name of this Extended Attribute.
+   */
+  name: string
+  /**
+   * Specifies the description for this Extended Attribute.
+   */
+  description: string
+  /**
+   * The key the value is stored under in the resource's `extended_attributes` object. Unique within the resource type. This field cannot be updated.
+   *
+   */
+  slug: ExtendedAttributeSlug
+  /**
+   * Specifies the type of the value. This field cannot be updated.
+   */
+  field_type: ExtendedAttributeFieldType
+  /**
+   * When `true`, the value can be used to filter the resource type's list endpoint.
+   */
+  searchable: ExtendedAttributeSearchable
+  links: {
+    /**
+     * Specifies the URI of the Extended Attribute.
+     */
+    self?: LinkUri
+  }
+  meta: Meta
+}
+
+/**
+ * When `false`, resources must hold a value for the attribute that is not `null`. `allow_null_values` itself cannot be `null`.
+ *
+ */
+export type ExtendedAttributeAllowNullValues = boolean
+
+/**
+ * When `true`, the value on the resource cannot be changed once it is set to a value other than `null`. `immutable` itself cannot be `null`.
+ *
+ */
+export type ExtendedAttributeImmutable = boolean
+
+/**
+ * Validation rules for a `boolean` Extended Attribute.
+ */
+export type ExtendedAttributeBooleanValidation = {
+  allow_null_values?: ExtendedAttributeAllowNullValues
+  immutable?: ExtendedAttributeImmutable
+}
+
+export type BooleanExtendedAttribute = BaseExtendedAttribute & {
+  field_type?: "boolean"
+  validation: {
+    boolean: ExtendedAttributeBooleanValidation
+  }
+}
+
+/**
+ * Validation rules for a `date` Extended Attribute. A date value is an RFC 3339 full-date string, `YYYY-MM-DD`, with no time and no offset. It is parsed with that fixed layout, so an impossible calendar date such as `2026-02-30` is rejected, and a value carrying a time or offset is rejected rather than truncated.
+ *
+ */
+export type ExtendedAttributeDateValidation = {
+  allow_null_values?: ExtendedAttributeAllowNullValues
+  immutable?: ExtendedAttributeImmutable
+}
+
+export type DateExtendedAttribute = BaseExtendedAttribute & {
+  field_type?: "date"
+  validation: {
+    date: ExtendedAttributeDateValidation
+  }
+}
+
+/**
+ * Validation rules for a `float` Extended Attribute.
+ */
+export type ExtendedAttributeFloatValidation = {
+  allow_null_values?: ExtendedAttributeAllowNullValues
+  immutable?: ExtendedAttributeImmutable
+  /**
+   * Specifies the minimum number that can be stored. Must not be greater than `max_value`.
+   */
+  min_value?: number | null
+  /**
+   * Specifies the maximum number that can be stored. Must not be less than `min_value`.
+   */
+  max_value?: number | null
+}
+
+export type FloatExtendedAttribute = BaseExtendedAttribute & {
+  field_type?: "float"
+  validation: {
+    float: ExtendedAttributeFloatValidation
+  }
+}
+
+/**
+ * Validation rules for an `integer` Extended Attribute.
+ */
+export type ExtendedAttributeIntegerValidation = {
+  allow_null_values?: ExtendedAttributeAllowNullValues
+  immutable?: ExtendedAttributeImmutable
+  /**
+   * Specifies the minimum whole number that can be stored. Must not be greater than `max_value`.
+   */
+  min_value?: number | null
+  /**
+   * Specifies the maximum whole number that can be stored. Must not be less than `min_value`.
+   */
+  max_value?: number | null
+}
+
+export type IntegerExtendedAttribute = BaseExtendedAttribute & {
+  field_type?: "integer"
+  validation: {
+    integer: ExtendedAttributeIntegerValidation
+  }
+}
+
+/**
+ * Validation rules for a `string` Extended Attribute.
+ */
+export type ExtendedAttributeStringValidation = {
+  allow_null_values?: ExtendedAttributeAllowNullValues
+  immutable?: ExtendedAttributeImmutable
+  /**
+   * Specifies the minimum number of characters that can be stored. Must not be greater than `max_length`.
+   */
+  min_length?: number | null
+  /**
+   * Specifies the maximum number of characters that can be stored. Must not be less than `min_length`.
+   */
+  max_length?: number | null
+  /**
+   * An [RE2](https://github.com/google/re2/wiki/Syntax) regular expression the value must match.
+   *
+   */
+  regex?: string | null
+  /**
+   * The only values the attribute can hold. Each value must satisfy this block's `min_length`, `max_length` and `regex`. Use `null` to allow any value; an empty array is rejected. You can add or remove values at any time. Removing a value doesn't change resources that already store it, but later writes must use a remaining value. See [Changing an Extended Attribute](/docs/api/commerce-extensions/extended-attributes#changing-an-extended-attribute).
+   *
+   */
+  allowed_values?: Array<string> | null
+}
+
+export type StringExtendedAttribute = BaseExtendedAttribute & {
+  field_type?: "string"
+  validation: {
+    string: ExtendedAttributeStringValidation
+  }
+}
+
+export type ExtendedAttribute =
+  | ({
+      field_type: "boolean"
+    } & BooleanExtendedAttribute)
+  | ({
+      field_type: "date"
+    } & DateExtendedAttribute)
+  | ({
+      field_type: "float"
+    } & FloatExtendedAttribute)
+  | ({
+      field_type: "integer"
+    } & IntegerExtendedAttribute)
+  | ({
+      field_type: "string"
+    } & StringExtendedAttribute)
+
+export type BaseCreateExtendedAttribute = {
+  /**
+   * Specifies the type of the resource object, use `extended_attribute` for an Extended Attribute.
+   */
+  type: "extended_attribute"
+  /**
+   * Specifies the name of this Extended Attribute.
+   */
+  name: string
+  /**
+   * Specifies the description for this Extended Attribute. Must be present and not `null`. An empty string is allowed.
+   */
+  description: string
+  /**
+   * The key the value is stored under in the resource's `extended_attributes` object. Must be unique within the resource type, and use only lowercase letters, numbers, underscores and hyphens. This field cannot be updated.
+   *
+   */
+  slug: ExtendedAttributeSlug
+  /**
+   * Specifies the type of the value. This field cannot be updated.
+   */
+  field_type: ExtendedAttributeFieldType
+  searchable: ExtendedAttributeSearchable
+}
+
+export type BooleanCreateExtendedAttribute = BaseCreateExtendedAttribute & {
+  field_type?: "boolean"
+  validation: {
+    boolean: ExtendedAttributeBooleanValidation & unknown
+  }
+}
+
+export type DateCreateExtendedAttribute = BaseCreateExtendedAttribute & {
+  field_type?: "date"
+  validation: {
+    date: ExtendedAttributeDateValidation & unknown
+  }
+}
+
+export type FloatCreateExtendedAttribute = BaseCreateExtendedAttribute & {
+  field_type?: "float"
+  validation: {
+    float: ExtendedAttributeFloatValidation & unknown
+  }
+}
+
+export type IntegerCreateExtendedAttribute = BaseCreateExtendedAttribute & {
+  field_type?: "integer"
+  validation: {
+    integer: ExtendedAttributeIntegerValidation & unknown
+  }
+}
+
+export type StringCreateExtendedAttribute = BaseCreateExtendedAttribute & {
+  field_type?: "string"
+  validation: {
+    string: ExtendedAttributeStringValidation & unknown
+  }
+}
+
+export type UpdateExtendedAttribute = {
+  /**
+   * Specifies the type of the resource object, use `extended_attribute` for an Extended Attribute.
+   */
+  type: "extended_attribute"
+  /**
+   * Specifies the name of this Extended Attribute.
+   */
+  name?: string
+  /**
+   * Specifies the description for this Extended Attribute. An empty string is allowed.
+   */
+  description?: string
+  /**
+   * Cannot be updated. If present, must equal the stored value, or the request is rejected with a 400.
+   */
+  slug?: ExtendedAttributeSlug
+  /**
+   * Cannot be updated. If present, must equal the stored value, or the request is rejected with a 400.
+   */
+  field_type?: ExtendedAttributeFieldType
+  searchable?: ExtendedAttributeSearchable
+  validation?: {
+    string?: ExtendedAttributeStringValidation
+    integer?: ExtendedAttributeIntegerValidation
+    float?: ExtendedAttributeFloatValidation
+    boolean?: ExtendedAttributeBooleanValidation
+    date?: ExtendedAttributeDateValidation
+  }
+}
+
+export type BaseExtendedAttributeWritable = {
+  /**
+   * The unique identifier for the Extended Attribute.
+   */
+  id: string
+  /**
+   * Specifies the type of the resource object, `extended_attribute` for an Extended Attribute.
+   */
+  type: "extended_attribute"
+  /**
+   * Specifies the name of this Extended Attribute.
+   */
+  name: string
+  /**
+   * Specifies the description for this Extended Attribute.
+   */
+  description: string
+  /**
+   * The key the value is stored under in the resource's `extended_attributes` object. Unique within the resource type. This field cannot be updated.
+   *
+   */
+  slug: ExtendedAttributeSlug
+  /**
+   * Specifies the type of the value. This field cannot be updated.
+   */
+  field_type: ExtendedAttributeFieldType
+  /**
+   * When `true`, the value can be used to filter the resource type's list endpoint.
+   */
+  searchable: ExtendedAttributeSearchable
+  links: {
+    /**
+     * Specifies the URI of the Extended Attribute.
+     */
+    self?: LinkUri
+  }
+  meta: Meta
+}
+
+export type BooleanExtendedAttributeWritable = BaseExtendedAttributeWritable & {
+  field_type?: "boolean"
+  validation: {
+    boolean: ExtendedAttributeBooleanValidation
+  }
+}
+
+export type DateExtendedAttributeWritable = BaseExtendedAttributeWritable & {
+  field_type?: "date"
+  validation: {
+    date: ExtendedAttributeDateValidation
+  }
+}
+
+export type FloatExtendedAttributeWritable = BaseExtendedAttributeWritable & {
+  field_type?: "float"
+  validation: {
+    float: ExtendedAttributeFloatValidation
+  }
+}
+
+export type IntegerExtendedAttributeWritable = BaseExtendedAttributeWritable & {
+  field_type?: "integer"
+  validation: {
+    integer: ExtendedAttributeIntegerValidation
+  }
+}
+
+export type StringExtendedAttributeWritable = BaseExtendedAttributeWritable & {
+  field_type?: "string"
+  validation: {
+    string: ExtendedAttributeStringValidation
+  }
+}
+
+export type ExtendedAttributeWritable =
+  | ({
+      field_type: "boolean"
+    } & BooleanExtendedAttributeWritable)
+  | ({
+      field_type: "date"
+    } & DateExtendedAttributeWritable)
+  | ({
+      field_type: "float"
+    } & FloatExtendedAttributeWritable)
+  | ({
+      field_type: "integer"
+    } & IntegerExtendedAttributeWritable)
+  | ({
+      field_type: "string"
+    } & StringExtendedAttributeWritable)
+
+/**
  * The current offset by number of records, not pages. Offset is zero-based. The maximum records you can offset is 10,000. If no page size is set, the [page length](/docs/api/settings/settings-introduction#page-length) store setting is used.
  */
 export type PageOffset = number
@@ -953,6 +1341,34 @@ export type CustomApiEntryId = string
  *
  */
 export type IfMatch = string
+
+/**
+ * The resource type the Extended Attributes apply to. Any unknown value returns a 404.
+ */
+export type ResourceType = ExtendedAttributeResourceType
+
+/**
+ * Specifies the order in which Extended Attributes will be returned. For more information, see [Sorting](/guides/Getting-Started/sorting).
+ *
+ */
+export type ExtendedAttributeSort =
+  | "id"
+  | "-id"
+  | "created_at"
+  | "-created_at"
+  | "updated_at"
+  | "-updated_at"
+  | "field_type"
+  | "-field_type"
+  | "name"
+  | "-name"
+  | "slug"
+  | "-slug"
+
+/**
+ * The unique identifier of the Extended Attribute.
+ */
+export type ExtendedAttributeId = string
 
 /**
  * The slug of the Custom API.
@@ -1108,6 +1524,29 @@ export type UpdateCustomApiEntry = {
     type: string
     [key: string]: unknown
   }
+}
+
+export type CreateExtendedAttribute = {
+  data:
+    | ({
+        field_type: "boolean"
+      } & BooleanCreateExtendedAttribute)
+    | ({
+        field_type: "date"
+      } & DateCreateExtendedAttribute)
+    | ({
+        field_type: "float"
+      } & FloatCreateExtendedAttribute)
+    | ({
+        field_type: "integer"
+      } & IntegerCreateExtendedAttribute)
+    | ({
+        field_type: "string"
+      } & StringCreateExtendedAttribute)
+}
+
+export type UpdateExtendedAttribute2 = {
+  data: UpdateExtendedAttribute
 }
 
 export type ListCustomApisData = {
@@ -1922,6 +2361,270 @@ export type UpdateACustomEntryResponses = {
 
 export type UpdateACustomEntryResponse =
   UpdateACustomEntryResponses[keyof UpdateACustomEntryResponses]
+
+export type ListExtendedAttributesData = {
+  body?: never
+  path: {
+    /**
+     * The resource type the Extended Attributes apply to. Any unknown value returns a 404.
+     */
+    "resource-type": ExtendedAttributeResourceType
+  }
+  query?: {
+    /**
+     * The current offset by number of records, not pages. Offset is zero-based. The maximum records you can offset is 10,000. If no page size is set, the [page length](/docs/api/settings/settings-introduction#page-length) store setting is used.
+     */
+    "page[offset]"?: number
+    /**
+     * The maximum number of records per page for this response. You can set this value up to 100. If no page size is set, the [page length](/docs/api/settings/settings-introduction#page-length) store setting is used.
+     */
+    "page[limit]"?: number
+    /**
+     * Filter attributes. For more information, see the [Filtering](/guides/Getting-Started/filtering) section.
+     */
+    filter?: string
+    /**
+     * Specifies the order in which Extended Attributes will be returned. For more information, see [Sorting](/guides/Getting-Started/sorting).
+     *
+     */
+    sort?:
+      | "id"
+      | "-id"
+      | "created_at"
+      | "-created_at"
+      | "updated_at"
+      | "-updated_at"
+      | "field_type"
+      | "-field_type"
+      | "name"
+      | "-name"
+      | "slug"
+      | "-slug"
+  }
+  url: "/v2/settings/extensions/extended-attributes/{resource-type}"
+}
+
+export type ListExtendedAttributesErrors = {
+  /**
+   * Bad request. The request failed validation.
+   */
+  400: Errors
+  /**
+   * Not found. The requested entity does not exist.
+   */
+  404: Errors
+  /**
+   * Internal server error. There was a system failure in the platform.
+   */
+  500: Errors
+}
+
+export type ListExtendedAttributesError =
+  ListExtendedAttributesErrors[keyof ListExtendedAttributesErrors]
+
+export type ListExtendedAttributesResponses = {
+  /**
+   * List of Extended Attributes
+   */
+  200: {
+    data?: Array<ExtendedAttribute>
+    meta?: PaginationMeta
+    links?: PaginationLinks
+  }
+}
+
+export type ListExtendedAttributesResponse =
+  ListExtendedAttributesResponses[keyof ListExtendedAttributesResponses]
+
+export type CreateAnExtendedAttributeData = {
+  body: CreateExtendedAttribute
+  path: {
+    /**
+     * The resource type the Extended Attributes apply to. Any unknown value returns a 404.
+     */
+    "resource-type": ExtendedAttributeResourceType
+  }
+  query?: never
+  url: "/v2/settings/extensions/extended-attributes/{resource-type}"
+}
+
+export type CreateAnExtendedAttributeErrors = {
+  /**
+   * Bad request. The request failed validation.
+   */
+  400: Errors
+  /**
+   * Not found. The requested entity does not exist.
+   */
+  404: Errors
+  /**
+   * Unable to perform the operation at this time.
+   */
+  409: Errors
+  /**
+   * Internal server error. There was a system failure in the platform.
+   */
+  500: Errors
+  /**
+   * The service is temporarily unavailable. This request can be safely retried.
+   */
+  503: Errors
+}
+
+export type CreateAnExtendedAttributeError =
+  CreateAnExtendedAttributeErrors[keyof CreateAnExtendedAttributeErrors]
+
+export type CreateAnExtendedAttributeResponses = {
+  /**
+   * An Extended Attribute
+   */
+  201: {
+    data?: ExtendedAttribute
+  }
+}
+
+export type CreateAnExtendedAttributeResponse =
+  CreateAnExtendedAttributeResponses[keyof CreateAnExtendedAttributeResponses]
+
+export type DeleteAnExtendedAttributeData = {
+  body?: never
+  path: {
+    /**
+     * The resource type the Extended Attributes apply to. Any unknown value returns a 404.
+     */
+    "resource-type": ExtendedAttributeResourceType
+    /**
+     * The unique identifier of the Extended Attribute.
+     */
+    "extended-attribute-id": string
+  }
+  query?: never
+  url: "/v2/settings/extensions/extended-attributes/{resource-type}/{extended-attribute-id}"
+}
+
+export type DeleteAnExtendedAttributeErrors = {
+  /**
+   * Bad request. The request failed validation.
+   */
+  400: Errors
+  /**
+   * Not found. The requested entity does not exist.
+   */
+  404: Errors
+  /**
+   * Internal server error. There was a system failure in the platform.
+   */
+  500: Errors
+}
+
+export type DeleteAnExtendedAttributeError =
+  DeleteAnExtendedAttributeErrors[keyof DeleteAnExtendedAttributeErrors]
+
+export type DeleteAnExtendedAttributeResponses = {
+  /**
+   * No Content
+   */
+  204: void
+}
+
+export type DeleteAnExtendedAttributeResponse =
+  DeleteAnExtendedAttributeResponses[keyof DeleteAnExtendedAttributeResponses]
+
+export type GetAnExtendedAttributeData = {
+  body?: never
+  path: {
+    /**
+     * The resource type the Extended Attributes apply to. Any unknown value returns a 404.
+     */
+    "resource-type": ExtendedAttributeResourceType
+    /**
+     * The unique identifier of the Extended Attribute.
+     */
+    "extended-attribute-id": string
+  }
+  query?: never
+  url: "/v2/settings/extensions/extended-attributes/{resource-type}/{extended-attribute-id}"
+}
+
+export type GetAnExtendedAttributeErrors = {
+  /**
+   * Bad request. The request failed validation.
+   */
+  400: Errors
+  /**
+   * Not found. The requested entity does not exist.
+   */
+  404: Errors
+  /**
+   * Internal server error. There was a system failure in the platform.
+   */
+  500: Errors
+}
+
+export type GetAnExtendedAttributeError =
+  GetAnExtendedAttributeErrors[keyof GetAnExtendedAttributeErrors]
+
+export type GetAnExtendedAttributeResponses = {
+  /**
+   * An Extended Attribute
+   */
+  200: {
+    data?: ExtendedAttribute
+  }
+}
+
+export type GetAnExtendedAttributeResponse =
+  GetAnExtendedAttributeResponses[keyof GetAnExtendedAttributeResponses]
+
+export type UpdateAnExtendedAttributeData = {
+  body: UpdateExtendedAttribute2
+  path: {
+    /**
+     * The resource type the Extended Attributes apply to. Any unknown value returns a 404.
+     */
+    "resource-type": ExtendedAttributeResourceType
+    /**
+     * The unique identifier of the Extended Attribute.
+     */
+    "extended-attribute-id": string
+  }
+  query?: never
+  url: "/v2/settings/extensions/extended-attributes/{resource-type}/{extended-attribute-id}"
+}
+
+export type UpdateAnExtendedAttributeErrors = {
+  /**
+   * Bad request. The request failed validation.
+   */
+  400: Errors
+  /**
+   * Not found. The requested entity does not exist.
+   */
+  404: Errors
+  /**
+   * Internal server error. There was a system failure in the platform.
+   */
+  500: Errors
+  /**
+   * The service is temporarily unavailable. This request can be safely retried.
+   */
+  503: Errors
+}
+
+export type UpdateAnExtendedAttributeError =
+  UpdateAnExtendedAttributeErrors[keyof UpdateAnExtendedAttributeErrors]
+
+export type UpdateAnExtendedAttributeResponses = {
+  /**
+   * An Extended Attribute
+   */
+  200: {
+    data?: ExtendedAttribute
+  }
+}
+
+export type UpdateAnExtendedAttributeResponse =
+  UpdateAnExtendedAttributeResponses[keyof UpdateAnExtendedAttributeResponses]
 
 export type GetOpenApiSpecificationData = {
   body?: never
