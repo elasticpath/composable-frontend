@@ -913,6 +913,441 @@ export const zCustomApiEntry = z.object({
 })
 
 /**
+ * The resource type the Extended Attribute applies to.
+ */
+export const zExtendedAttributeResourceType = z
+  .enum(["order", "order_item"])
+  .register(z.globalRegistry, {
+    description: "The resource type the Extended Attribute applies to.",
+  })
+
+/**
+ * The key the value is stored under in the resource's `extended_attributes` object. Uses only lowercase letters, numbers, underscores and hyphens.
+ *
+ */
+export const zExtendedAttributeSlug = z
+  .string()
+  .min(1)
+  .max(63)
+  .regex(/^[a-z0-9_-]{1,63}$/)
+  .register(z.globalRegistry, {
+    description:
+      "The key the value is stored under in the resource's `extended_attributes` object. Uses only lowercase letters, numbers, underscores and hyphens.\n",
+  })
+
+/**
+ * Specifies the type of the value.
+ */
+export const zExtendedAttributeFieldType = z
+  .enum(["string", "integer", "boolean", "float", "date"])
+  .register(z.globalRegistry, {
+    description: "Specifies the type of the value.",
+  })
+
+/**
+ * When `true`, the value can be used to filter the resource type's list endpoint. At most 10 Extended Attributes per resource type can be searchable. Turning this on does not make values already stored filterable; a resource's values become filterable the next time an update sends at least one key in `extended_attributes`. See [Changing an Extended Attribute](/docs/api/commerce-extensions/extended-attributes#changing-an-extended-attribute).
+ *
+ */
+export const zExtendedAttributeSearchable = z
+  .boolean()
+  .register(z.globalRegistry, {
+    description:
+      "When `true`, the value can be used to filter the resource type's list endpoint. At most 10 Extended Attributes per resource type can be searchable. Turning this on does not make values already stored filterable; a resource's values become filterable the next time an update sends at least one key in `extended_attributes`. See [Changing an Extended Attribute](/docs/api/commerce-extensions/extended-attributes#changing-an-extended-attribute).\n",
+  })
+
+export const zBaseExtendedAttribute = z.object({
+  id: z.uuid().register(z.globalRegistry, {
+    description: "The unique identifier for the Extended Attribute.",
+  }),
+  type: z.literal("extended_attribute").register(z.globalRegistry, {
+    description:
+      "Specifies the type of the resource object, `extended_attribute` for an Extended Attribute.",
+  }),
+  resource_type: zExtendedAttributeResourceType.readonly(),
+  name: z.string().min(1).max(255).register(z.globalRegistry, {
+    description: "Specifies the name of this Extended Attribute.",
+  }),
+  description: z.string().min(0).max(255).register(z.globalRegistry, {
+    description: "Specifies the description for this Extended Attribute.",
+  }),
+  slug: zExtendedAttributeSlug,
+  field_type: zExtendedAttributeFieldType,
+  searchable: zExtendedAttributeSearchable,
+  links: z.object({
+    self: zLinkUri.optional(),
+  }),
+  meta: zMeta,
+})
+
+/**
+ * When `false`, resources must hold a value for the attribute that is not `null`. `allow_null_values` itself cannot be `null`.
+ *
+ */
+export const zExtendedAttributeAllowNullValues = z
+  .boolean()
+  .register(z.globalRegistry, {
+    description:
+      "When `false`, resources must hold a value for the attribute that is not `null`. `allow_null_values` itself cannot be `null`.\n",
+  })
+
+/**
+ * When `true`, the value on the resource cannot be changed once it is set to a value other than `null`. `immutable` itself cannot be `null`.
+ *
+ */
+export const zExtendedAttributeImmutable = z
+  .boolean()
+  .register(z.globalRegistry, {
+    description:
+      "When `true`, the value on the resource cannot be changed once it is set to a value other than `null`. `immutable` itself cannot be `null`.\n",
+  })
+
+/**
+ * Validation rules for a `boolean` Extended Attribute.
+ */
+export const zExtendedAttributeBooleanValidation = z
+  .object({
+    allow_null_values: zExtendedAttributeAllowNullValues.optional(),
+    immutable: zExtendedAttributeImmutable.optional(),
+  })
+  .register(z.globalRegistry, {
+    description: "Validation rules for a `boolean` Extended Attribute.",
+  })
+
+export const zBooleanExtendedAttribute = zBaseExtendedAttribute.and(
+  z.object({
+    field_type: z.literal("boolean").optional(),
+    validation: z.object({
+      boolean: zExtendedAttributeBooleanValidation,
+    }),
+  }),
+)
+
+/**
+ * Validation rules for a `date` Extended Attribute. A date value is an RFC 3339 full-date string, `YYYY-MM-DD`, with no time and no offset. It is parsed with that fixed layout, so an impossible calendar date such as `2026-02-30` is rejected, and a value carrying a time or offset is rejected rather than truncated.
+ *
+ */
+export const zExtendedAttributeDateValidation = z
+  .object({
+    allow_null_values: zExtendedAttributeAllowNullValues.optional(),
+    immutable: zExtendedAttributeImmutable.optional(),
+  })
+  .register(z.globalRegistry, {
+    description:
+      "Validation rules for a `date` Extended Attribute. A date value is an RFC 3339 full-date string, `YYYY-MM-DD`, with no time and no offset. It is parsed with that fixed layout, so an impossible calendar date such as `2026-02-30` is rejected, and a value carrying a time or offset is rejected rather than truncated.\n",
+  })
+
+export const zDateExtendedAttribute = zBaseExtendedAttribute.and(
+  z.object({
+    field_type: z.literal("date").optional(),
+    validation: z.object({
+      date: zExtendedAttributeDateValidation,
+    }),
+  }),
+)
+
+/**
+ * Validation rules for a `float` Extended Attribute.
+ */
+export const zExtendedAttributeFloatValidation = z
+  .object({
+    allow_null_values: zExtendedAttributeAllowNullValues.optional(),
+    immutable: zExtendedAttributeImmutable.optional(),
+    min_value: z.number().nullish(),
+    max_value: z.number().nullish(),
+  })
+  .register(z.globalRegistry, {
+    description: "Validation rules for a `float` Extended Attribute.",
+  })
+
+export const zFloatExtendedAttribute = zBaseExtendedAttribute.and(
+  z.object({
+    field_type: z.literal("float").optional(),
+    validation: z.object({
+      float: zExtendedAttributeFloatValidation,
+    }),
+  }),
+)
+
+/**
+ * Validation rules for an `integer` Extended Attribute.
+ */
+export const zExtendedAttributeIntegerValidation = z
+  .object({
+    allow_null_values: zExtendedAttributeAllowNullValues.optional(),
+    immutable: zExtendedAttributeImmutable.optional(),
+    min_value: z.int().gte(-9007199254740991).lte(9007199254740991).nullish(),
+    max_value: z.int().gte(-9007199254740991).lte(9007199254740991).nullish(),
+  })
+  .register(z.globalRegistry, {
+    description: "Validation rules for an `integer` Extended Attribute.",
+  })
+
+export const zIntegerExtendedAttribute = zBaseExtendedAttribute.and(
+  z.object({
+    field_type: z.literal("integer").optional(),
+    validation: z.object({
+      integer: zExtendedAttributeIntegerValidation,
+    }),
+  }),
+)
+
+/**
+ * Validation rules for a `string` Extended Attribute.
+ */
+export const zExtendedAttributeStringValidation = z
+  .object({
+    allow_null_values: zExtendedAttributeAllowNullValues.optional(),
+    immutable: zExtendedAttributeImmutable.optional(),
+    min_length: z.int().gte(0).lte(65535).nullish(),
+    max_length: z.int().gte(0).lte(65535).nullish(),
+    regex: z.string().min(0).max(1024).nullish(),
+    allowed_values: z
+      .array(z.string().min(1).max(65535))
+      .min(1)
+      .max(100)
+      .nullish(),
+  })
+  .register(z.globalRegistry, {
+    description: "Validation rules for a `string` Extended Attribute.",
+  })
+
+export const zStringExtendedAttribute = zBaseExtendedAttribute.and(
+  z.object({
+    field_type: z.literal("string").optional(),
+    validation: z.object({
+      string: zExtendedAttributeStringValidation,
+    }),
+  }),
+)
+
+export const zExtendedAttribute = z.union([
+  z
+    .object({
+      field_type: z.literal("boolean"),
+    })
+    .and(zBooleanExtendedAttribute),
+  z
+    .object({
+      field_type: z.literal("date"),
+    })
+    .and(zDateExtendedAttribute),
+  z
+    .object({
+      field_type: z.literal("float"),
+    })
+    .and(zFloatExtendedAttribute),
+  z
+    .object({
+      field_type: z.literal("integer"),
+    })
+    .and(zIntegerExtendedAttribute),
+  z
+    .object({
+      field_type: z.literal("string"),
+    })
+    .and(zStringExtendedAttribute),
+])
+
+export const zBaseCreateExtendedAttribute = z.object({
+  type: z.literal("extended_attribute").register(z.globalRegistry, {
+    description:
+      "Specifies the type of the resource object, use `extended_attribute` for an Extended Attribute.",
+  }),
+  name: z.string().min(1).max(255).register(z.globalRegistry, {
+    description: "Specifies the name of this Extended Attribute.",
+  }),
+  description: z.string().min(0).max(255).register(z.globalRegistry, {
+    description:
+      "Specifies the description for this Extended Attribute. Must be present and not `null`. An empty string is allowed.",
+  }),
+  slug: zExtendedAttributeSlug,
+  field_type: zExtendedAttributeFieldType,
+  searchable: zExtendedAttributeSearchable,
+})
+
+export const zBooleanCreateExtendedAttribute = zBaseCreateExtendedAttribute.and(
+  z.object({
+    field_type: z.literal("boolean").optional(),
+    validation: z.object({
+      boolean: zExtendedAttributeBooleanValidation.and(z.unknown()),
+    }),
+  }),
+)
+
+export const zDateCreateExtendedAttribute = zBaseCreateExtendedAttribute.and(
+  z.object({
+    field_type: z.literal("date").optional(),
+    validation: z.object({
+      date: zExtendedAttributeDateValidation.and(z.unknown()),
+    }),
+  }),
+)
+
+export const zFloatCreateExtendedAttribute = zBaseCreateExtendedAttribute.and(
+  z.object({
+    field_type: z.literal("float").optional(),
+    validation: z.object({
+      float: zExtendedAttributeFloatValidation.and(z.unknown()),
+    }),
+  }),
+)
+
+export const zIntegerCreateExtendedAttribute = zBaseCreateExtendedAttribute.and(
+  z.object({
+    field_type: z.literal("integer").optional(),
+    validation: z.object({
+      integer: zExtendedAttributeIntegerValidation.and(z.unknown()),
+    }),
+  }),
+)
+
+export const zStringCreateExtendedAttribute = zBaseCreateExtendedAttribute.and(
+  z.object({
+    field_type: z.literal("string").optional(),
+    validation: z.object({
+      string: zExtendedAttributeStringValidation.and(z.unknown()),
+    }),
+  }),
+)
+
+export const zUpdateExtendedAttribute = z.object({
+  type: z.literal("extended_attribute").register(z.globalRegistry, {
+    description:
+      "Specifies the type of the resource object, use `extended_attribute` for an Extended Attribute.",
+  }),
+  name: z
+    .string()
+    .min(1)
+    .max(255)
+    .register(z.globalRegistry, {
+      description: "Specifies the name of this Extended Attribute.",
+    })
+    .optional(),
+  description: z
+    .string()
+    .min(0)
+    .max(255)
+    .register(z.globalRegistry, {
+      description:
+        "Specifies the description for this Extended Attribute. An empty string is allowed.",
+    })
+    .optional(),
+  slug: zExtendedAttributeSlug.optional(),
+  field_type: zExtendedAttributeFieldType.optional(),
+  searchable: zExtendedAttributeSearchable.optional(),
+  validation: z
+    .object({
+      string: zExtendedAttributeStringValidation.optional(),
+      integer: zExtendedAttributeIntegerValidation.optional(),
+      float: zExtendedAttributeFloatValidation.optional(),
+      boolean: zExtendedAttributeBooleanValidation.optional(),
+      date: zExtendedAttributeDateValidation.optional(),
+    })
+    .optional(),
+})
+
+export const zBaseExtendedAttributeWritable = z.object({
+  id: z.uuid().register(z.globalRegistry, {
+    description: "The unique identifier for the Extended Attribute.",
+  }),
+  type: z.literal("extended_attribute").register(z.globalRegistry, {
+    description:
+      "Specifies the type of the resource object, `extended_attribute` for an Extended Attribute.",
+  }),
+  name: z.string().min(1).max(255).register(z.globalRegistry, {
+    description: "Specifies the name of this Extended Attribute.",
+  }),
+  description: z.string().min(0).max(255).register(z.globalRegistry, {
+    description: "Specifies the description for this Extended Attribute.",
+  }),
+  slug: zExtendedAttributeSlug,
+  field_type: zExtendedAttributeFieldType,
+  searchable: zExtendedAttributeSearchable,
+  links: z.object({
+    self: zLinkUri.optional(),
+  }),
+  meta: zMeta,
+})
+
+export const zBooleanExtendedAttributeWritable =
+  zBaseExtendedAttributeWritable.and(
+    z.object({
+      field_type: z.literal("boolean").optional(),
+      validation: z.object({
+        boolean: zExtendedAttributeBooleanValidation,
+      }),
+    }),
+  )
+
+export const zDateExtendedAttributeWritable =
+  zBaseExtendedAttributeWritable.and(
+    z.object({
+      field_type: z.literal("date").optional(),
+      validation: z.object({
+        date: zExtendedAttributeDateValidation,
+      }),
+    }),
+  )
+
+export const zFloatExtendedAttributeWritable =
+  zBaseExtendedAttributeWritable.and(
+    z.object({
+      field_type: z.literal("float").optional(),
+      validation: z.object({
+        float: zExtendedAttributeFloatValidation,
+      }),
+    }),
+  )
+
+export const zIntegerExtendedAttributeWritable =
+  zBaseExtendedAttributeWritable.and(
+    z.object({
+      field_type: z.literal("integer").optional(),
+      validation: z.object({
+        integer: zExtendedAttributeIntegerValidation,
+      }),
+    }),
+  )
+
+export const zStringExtendedAttributeWritable =
+  zBaseExtendedAttributeWritable.and(
+    z.object({
+      field_type: z.literal("string").optional(),
+      validation: z.object({
+        string: zExtendedAttributeStringValidation,
+      }),
+    }),
+  )
+
+export const zExtendedAttributeWritable = z.union([
+  z
+    .object({
+      field_type: z.literal("boolean"),
+    })
+    .and(zBooleanExtendedAttributeWritable),
+  z
+    .object({
+      field_type: z.literal("date"),
+    })
+    .and(zDateExtendedAttributeWritable),
+  z
+    .object({
+      field_type: z.literal("float"),
+    })
+    .and(zFloatExtendedAttributeWritable),
+  z
+    .object({
+      field_type: z.literal("integer"),
+    })
+    .and(zIntegerExtendedAttributeWritable),
+  z
+    .object({
+      field_type: z.literal("string"),
+    })
+    .and(zStringExtendedAttributeWritable),
+])
+
+/**
  * The current offset by number of records, not pages. Offset is zero-based. The maximum records you can offset is 10,000. If no page size is set, the [page length](/docs/api/settings/settings-introduction#page-length) store setting is used.
  */
 export const zPageOffset = z
@@ -1056,6 +1491,43 @@ export const zCustomApiEntryId = z.uuid().register(z.globalRegistry, {
 export const zIfMatch = z.string().register(z.globalRegistry, {
   description:
     'When If-Match is set, the value must be W/"{etag_id}". If the value of the header matches, the request completes. If not, HTTP 412 Precondition Failed is returned.\n',
+})
+
+/**
+ * The resource type the Extended Attributes apply to. Any unknown value returns a 404.
+ */
+export const zResourceType = zExtendedAttributeResourceType
+
+/**
+ * Specifies the order in which Extended Attributes will be returned. For more information, see [Sorting](/guides/Getting-Started/sorting).
+ *
+ */
+export const zExtendedAttributeSort = z
+  .enum([
+    "id",
+    "-id",
+    "created_at",
+    "-created_at",
+    "updated_at",
+    "-updated_at",
+    "field_type",
+    "-field_type",
+    "name",
+    "-name",
+    "slug",
+    "-slug",
+  ])
+  .register(z.globalRegistry, {
+    description:
+      "Specifies the order in which Extended Attributes will be returned. For more information, see [Sorting](/guides/Getting-Started/sorting).\n",
+  })
+  .default("-created_at")
+
+/**
+ * The unique identifier of the Extended Attribute.
+ */
+export const zExtendedAttributeId = z.uuid().register(z.globalRegistry, {
+  description: "The unique identifier of the Extended Attribute.",
 })
 
 /**
@@ -1236,6 +1708,40 @@ export const zUpdateCustomApiEntry = z.object({
         "Specifies the type of the resource object, use the `api_type` of the [Custom API](/docs/api/commerce-extensions/create-a-custom-api) for Custom API Entry.\n",
     }),
   }),
+})
+
+export const zCreateExtendedAttribute = z.object({
+  data: z.union([
+    z
+      .object({
+        field_type: z.literal("boolean"),
+      })
+      .and(zBooleanCreateExtendedAttribute),
+    z
+      .object({
+        field_type: z.literal("date"),
+      })
+      .and(zDateCreateExtendedAttribute),
+    z
+      .object({
+        field_type: z.literal("float"),
+      })
+      .and(zFloatCreateExtendedAttribute),
+    z
+      .object({
+        field_type: z.literal("integer"),
+      })
+      .and(zIntegerCreateExtendedAttribute),
+    z
+      .object({
+        field_type: z.literal("string"),
+      })
+      .and(zStringCreateExtendedAttribute),
+  ]),
+})
+
+export const zUpdateExtendedAttribute2 = z.object({
+  data: zUpdateExtendedAttribute,
 })
 
 export const zListCustomApisQuery = z.object({
@@ -1688,6 +2194,145 @@ export const zUpdateACustomEntryResponse = z
   })
   .register(z.globalRegistry, {
     description: "A Custom API Entry",
+  })
+
+export const zListExtendedAttributesPath = z.object({
+  "resource-type": zExtendedAttributeResourceType,
+})
+
+export const zListExtendedAttributesQuery = z.object({
+  "page[offset]": z
+    .preprocess(
+      (v) => (typeof v === "string" ? Number(v) : v),
+      z.number().int().gte(0).lte(10000),
+    )
+    .register(z.globalRegistry, {
+      description:
+        "The current offset by number of records, not pages. Offset is zero-based. The maximum records you can offset is 10,000. If no page size is set, the [page length](/docs/api/settings/settings-introduction#page-length) store setting is used.",
+    })
+    .optional(),
+  "page[limit]": z
+    .preprocess(
+      (v) => (typeof v === "string" ? Number(v) : v),
+      z.number().int().gte(0),
+    )
+    .register(z.globalRegistry, {
+      description:
+        "The maximum number of records per page for this response. You can set this value up to 100. If no page size is set, the [page length](/docs/api/settings/settings-introduction#page-length) store setting is used.",
+    })
+    .optional(),
+  filter: z
+    .string()
+    .register(z.globalRegistry, {
+      description:
+        "Filter attributes. For more information, see the [Filtering](/guides/Getting-Started/filtering) section.",
+    })
+    .optional(),
+  sort: z
+    .enum([
+      "id",
+      "-id",
+      "created_at",
+      "-created_at",
+      "updated_at",
+      "-updated_at",
+      "field_type",
+      "-field_type",
+      "name",
+      "-name",
+      "slug",
+      "-slug",
+    ])
+    .register(z.globalRegistry, {
+      description:
+        "Specifies the order in which Extended Attributes will be returned. For more information, see [Sorting](/guides/Getting-Started/sorting).\n",
+    })
+    .optional()
+    .default("-created_at"),
+})
+
+/**
+ * List of Extended Attributes
+ */
+export const zListExtendedAttributesResponse = z
+  .object({
+    data: z.array(zExtendedAttribute).optional(),
+    meta: zPaginationMeta.optional(),
+    links: zPaginationLinks.optional(),
+  })
+  .register(z.globalRegistry, {
+    description: "List of Extended Attributes",
+  })
+
+export const zCreateAnExtendedAttributeBody = zCreateExtendedAttribute
+
+export const zCreateAnExtendedAttributePath = z.object({
+  "resource-type": zExtendedAttributeResourceType,
+})
+
+/**
+ * An Extended Attribute
+ */
+export const zCreateAnExtendedAttributeResponse = z
+  .object({
+    data: zExtendedAttribute.optional(),
+  })
+  .register(z.globalRegistry, {
+    description: "An Extended Attribute",
+  })
+
+export const zDeleteAnExtendedAttributePath = z.object({
+  "resource-type": zExtendedAttributeResourceType,
+  "extended-attribute-id": z.uuid().register(z.globalRegistry, {
+    description: "The unique identifier of the Extended Attribute.",
+  }),
+})
+
+/**
+ * No Content
+ */
+export const zDeleteAnExtendedAttributeResponse = z
+  .void()
+  .register(z.globalRegistry, {
+    description: "No Content",
+  })
+
+export const zGetAnExtendedAttributePath = z.object({
+  "resource-type": zExtendedAttributeResourceType,
+  "extended-attribute-id": z.uuid().register(z.globalRegistry, {
+    description: "The unique identifier of the Extended Attribute.",
+  }),
+})
+
+/**
+ * An Extended Attribute
+ */
+export const zGetAnExtendedAttributeResponse = z
+  .object({
+    data: zExtendedAttribute.optional(),
+  })
+  .register(z.globalRegistry, {
+    description: "An Extended Attribute",
+  })
+
+export const zUpdateAnExtendedAttributeBody = zUpdateExtendedAttribute2
+
+export const zUpdateAnExtendedAttributePath = z.object({
+  "resource-type": zExtendedAttributeResourceType,
+  "extended-attribute-id": z.uuid().register(z.globalRegistry, {
+    description: "The unique identifier of the Extended Attribute.",
+  }),
+})
+
+/**
+ * An Extended Attribute
+ */
+export const zUpdateAnExtendedAttributeResponse = z
+  .object({
+    data: zExtendedAttribute.optional(),
+  })
+  .register(z.globalRegistry, {
+    description: "An Extended Attribute",
   })
 
 /**

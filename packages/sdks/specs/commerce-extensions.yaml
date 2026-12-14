@@ -9,8 +9,8 @@ info:
     name: Elastic Path
     url: https://www.elasticpath.com
     email: support@elasticpath.com
-  version: 26.1015.8330282
-  x-version-timestamp: 2026-10-15T21:16:34Z
+  version: 26.1208.8649039
+  x-version-timestamp: 2026-12-08T20:41:12Z
   license:
     name: MIT
     url: https://raw.githubusercontent.com/elasticpath/elasticpath-dev/main/LICENSE
@@ -251,6 +251,210 @@ tags:
       - null
       - weight
       - weights
+  - name: Extended Attributes
+    description: |
+      An Extended Attribute declares, for one resource type, an attribute that resources of that type may carry and the rules its value must satisfy. For example, an Extended Attribute for `order` can declare a tax exemption certificate number that every order must carry and that must match `^[A-Z]{2}-[0-9]{8}$`.
+
+      Values are stored on the resource itself, under an object named `extended_attributes` and keyed by the Extended Attribute's `slug`:
+
+      ```json
+      {
+        "extended_attributes": {
+          "tax_exemption_certificate": "CA-00421173",
+          "requested_delivery_date": "2026-11-14"
+        }
+      }
+      ```
+
+      ## Resource Types
+
+      The resource type is part of every path. Any other value in that position is a 404. The limits below apply per store.
+
+      | Resource type | Limit | Supports `searchable` |
+      |---------------|-------|-----------------------|
+      | `order`       | 100   | Yes                   |
+      | `order_item`  | 10    | Yes                   |
+
+      At most 10 Extended Attributes per resource type can be `searchable`. Creating or updating an Extended Attribute in a way that would exceed either limit returns a `400`.
+
+      The limit also caps how many Extended Attribute values a single resource can hold, including values left by deleted Extended Attributes; see [Delete an Extended Attribute](/docs/api/commerce-extensions/delete-an-extended-attribute).
+
+      ## Field Types
+
+      | `field_type` | Value                                                                                              |
+      |--------------|----------------------------------------------------------------------------------------------------|
+      | `string`     | A JSON string.                                                                                     |
+      | `integer`    | A JSON whole number between -2^53+1 and 2^53-1.                                                    |
+      | `float`      | A JSON number.                                                                                     |
+      | `boolean`    | `true` or `false`.                                                                                 |
+      | `date`       | An RFC 3339 full-date as a JSON string, `YYYY-MM-DD`, such as `2026-11-14`. No time and no offset. |
+
+      `slug` and `field_type` cannot be changed after an Extended Attribute is created.
+
+      ## Changing an Extended Attribute
+
+      Changing an Extended Attribute applies going forward only. Resources already stored are not revisited, and their stored values do not change. Definitions may be cached, so a change can take a few minutes to apply.
+
+      - **Validation**: A stored value that no longer satisfies the Extended Attribute stays readable. New values are checked when they are written.
+      - **Required**: Setting `allow_null_values` to `false` does not add the attribute to resources already stored. Later writes to those resources will generally need to set it; see the resource type's API.
+      - **Searchable**: Turning on `searchable` does not make values already stored filterable. A resource's values become filterable the next time an update sends at least one key in `extended_attributes`.
+
+      ## Validation
+
+      `validation` limits the values that resources can store for an Extended Attribute. It holds one block, keyed by the Extended Attribute's `field_type`; send only that block.
+
+      When [creating](/docs/api/commerce-extensions/create-an-extended-attribute#request) an Extended Attribute, the block is required, and so are its `allow_null_values` and `immutable`. The other constraints are optional; leave one out or set it to `null` for no constraint.
+
+      A change to `validation` when [updating](/docs/api/commerce-extensions/update-an-extended-attribute#request) applies going forward only; see [Changing an Extended Attribute](#changing-an-extended-attribute).
+
+      ### String Validation
+      - `min_length`: Specifies the minimum number of characters that can be stored, from 0 to 65535. If set, it must not be greater than `max_length`.
+      - `max_length`: Specifies the maximum number of characters that can be stored, from 0 to 65535. If set, it must not be less than `min_length`.
+      - `regex`: An [RE2](https://github.com/google/re2/wiki/Syntax) regular expression the value must match. It must be at most 1024 characters, and it is compiled when the Extended Attribute is written, so an invalid expression is rejected then.
+      - `allowed_values`: A closed set of up to 100 values the attribute may hold. Every value must be unique, not empty, and satisfy the block's own `min_length`, `max_length` and `regex`. An empty array is rejected; use `null` for no closed set.
+
+      The resource type may enforce a lower limit; see its API.
+
+      sample string validation object:
+
+      ```json
+      {
+        "validation": {
+          "string": {
+            "allow_null_values": false,
+            "immutable": true,
+            "min_length": null,
+            "max_length": null,
+            "regex": "^[A-Z]{2}-[0-9]{8}$",
+            "allowed_values": null
+          }
+        }
+      }
+      ```
+
+      #### Allowed Values
+
+      sample string validation object with `allowed_values`:
+
+      ```json
+      {
+        "validation": {
+          "string": {
+            "allow_null_values": true,
+            "immutable": false,
+            "allowed_values": ["net_30", "net_60", "net_90"]
+          }
+        }
+      }
+      ```
+
+      You can add values to or remove values from `allowed_values` at any time. Removing a value doesn't change resources that already store it, but later writes must use a remaining value. See [Changing an Extended Attribute](#changing-an-extended-attribute).
+
+      ### Integer Validation
+      - `min_value`: Specifies the minimum whole number that can be stored, between -2^53+1 and 2^53-1. If set, it must not be greater than `max_value`.
+      - `max_value`: Specifies the maximum whole number that can be stored, between -2^53+1 and 2^53-1. If set, it must not be less than `min_value`.
+
+      sample integer validation object:
+
+      ```json
+      {
+        "validation": {
+          "integer": {
+            "allow_null_values": true,
+            "immutable": false,
+            "min_value": 1,
+            "max_value": 5
+          }
+        }
+      }
+      ```
+
+      ### Float Validation
+      - `min_value`: Specifies the minimum number that can be stored. If set, it must not be greater than `max_value`.
+      - `max_value`: Specifies the maximum number that can be stored. If set, it must not be less than `min_value`.
+
+      sample float validation object:
+
+      ```json
+      {
+        "validation": {
+          "float": {
+            "allow_null_values": true,
+            "immutable": false,
+            "min_value": 0,
+            "max_value": 100
+          }
+        }
+      }
+      ```
+
+      ### Boolean Validation
+
+      A `boolean` block holds only `allow_null_values` and `immutable`.
+
+      sample boolean validation object:
+
+      ```json
+      {
+        "validation": {
+          "boolean": {
+            "allow_null_values": false,
+            "immutable": false
+          }
+        }
+      }
+      ```
+
+      ### Date Validation
+
+      A `date` block holds only `allow_null_values` and `immutable`. An impossible calendar date such as `2026-02-30` is rejected, and so is a value carrying a time or offset; it is never truncated to a date.
+
+      sample date validation object:
+
+      ```json
+      {
+        "validation": {
+          "date": {
+            "allow_null_values": true,
+            "immutable": false
+          }
+        }
+      }
+      ```
+
+      ### Null Values
+
+      When `allow_null_values` is `false`, resources of that type must hold a value for the attribute that is not `null`, including resources created before the Extended Attribute existed. When this is enforced depends on the resource type; see its API.
+
+      sample validation object:
+
+      ```json
+      {
+        "validation": {
+          "boolean": {
+            "allow_null_values": false,
+            "immutable": false
+          }
+        }
+      }
+      ```
+
+      ### Immutable
+
+      Every block sets `immutable`. When `true`, once the stored value is not `null`, a write that changes it is rejected.
+
+      sample validation object:
+
+      ```json
+      {
+        "validation": {
+          "string": {
+            "allow_null_values": false,
+            "immutable": true
+          }
+        }
+      }
+      ```
   - name: Custom API Entries
     description: |
       A **Custom API Entry** is a specific instance of a resource, such as a single wishlist in a Custom API for wishlists.
@@ -714,6 +918,143 @@ paths:
           $ref: '#/components/responses/InternalServerError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v2/settings/extensions/extended-attributes/{resource-type}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceType'
+    post:
+      tags:
+        - Extended Attributes
+      summary: Create an Extended Attribute
+      operationId: CreateAnExtendedAttribute
+      description: |
+        Create an Extended Attribute for the resource type in the path. `resource_type` is taken from the path and ignored if sent in the body; the response carries it. The response's `validation` holds only the block for the Extended Attribute's `field_type`, with every constraint present and `null` where none is set.
+
+        A request that would exceed the resource type's limit, or make more than 10 Extended Attributes `searchable`, is rejected with a 400. A `slug` already in use for the resource type is rejected with a 409.
+      requestBody:
+        $ref: '#/components/requestBodies/CreateExtendedAttribute'
+      responses:
+        '201':
+          $ref: '#/components/responses/ExtendedAttribute'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    get:
+      tags:
+        - Extended Attributes
+      summary: List Extended Attributes
+      operationId: ListExtendedAttributes
+      description: |
+        Retrieves a list of the Extended Attributes for the resource type in the path.
+
+        ## Filtering
+        The following operators and attributes are available for [filtering](/guides/Getting-Started/filtering) Extended Attributes:
+
+        | Attribute    | Operators                     | Example                                       |
+        |--------------|-------------------------------|-----------------------------------------------|
+        | `id`         | `lt`,`le`,`eq`,`gt`,`ge`,`in` | `eq(id,2b7d9e4a-1c35-4f8e-b6a2-0d9c7e1f3a58)` |
+        | `created_at` | `lt`,`le`,`eq`,`gt`,`ge`      | `ge(created_at,2026-10-01T00:00:00.000Z)`     |
+        | `updated_at` | `lt`,`le`,`eq`,`gt`,`ge`      | `le(updated_at,2026-10-01T00:00:00.000Z)`     |
+        | `field_type` | `eq`,`in`                     | `eq(field_type,date)`                         |
+        | `name`       | `eq`,`like`                   | `eq(name,"Tax Exemption Certificate")`        |
+        | `slug`       | `eq`,`like`,`in`              | `like(slug,*delivery*)`                       |
+
+        ## Sorting
+        The following attributes are available for sorting. When specified, the results are sorted in ascending order based on the value of the field. To sort in descending order, prefix the attribute with `-`, for example, `-updated_at`. The default sort order is `created_at` in descending order.
+        - `id`
+        - `created_at`
+        - `updated_at`
+        - `field_type`
+        - `name`
+        - `slug`
+      parameters:
+        - $ref: '#/components/parameters/PageOffset'
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/Filter'
+        - $ref: '#/components/parameters/ExtendedAttributeSort'
+      responses:
+        '200':
+          $ref: '#/components/responses/ListOfExtendedAttributes'
+        '400':
+          $ref: '#/components/responses/BadFilterError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /v2/settings/extensions/extended-attributes/{resource-type}/{extended-attribute-id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceType'
+      - $ref: '#/components/parameters/ExtendedAttributeID'
+    get:
+      tags:
+        - Extended Attributes
+      summary: Get an Extended Attribute
+      operationId: GetAnExtendedAttribute
+      description: Get an Extended Attribute.
+      responses:
+        '200':
+          $ref: '#/components/responses/ExtendedAttribute'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    put:
+      tags:
+        - Extended Attributes
+      summary: Update an Extended Attribute
+      operationId: UpdateAnExtendedAttribute
+      description: |
+        Update an Extended Attribute. Only the fields you send are changed.
+
+        - **Omitted fields** keep their stored values.
+        - **`validation`** is merged key by key. For example, sending only `max_length` keeps the stored `regex`.
+        - **Clearing a constraint**: set it to `null`.
+        - **Cannot be `null`**: `validation`, the `field_type`'s block, `allow_null_values`, `immutable`, and any top-level field.
+        - **Cannot be changed**: `slug` and `field_type`.
+        - **Searchable limit**: a resource type can have at most 10 `searchable` Extended Attributes.
+
+        A request that breaks any of these rules is rejected with a `400`, and the Extended Attribute is left unchanged.
+
+        A change applies going forward only; see [Changing an Extended Attribute](/docs/api/commerce-extensions/extended-attributes#changing-an-extended-attribute).
+      requestBody:
+        $ref: '#/components/requestBodies/UpdateExtendedAttribute'
+      responses:
+        '200':
+          $ref: '#/components/responses/ExtendedAttribute'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      tags:
+        - Extended Attributes
+      summary: Delete an Extended Attribute
+      operationId: DeleteAnExtendedAttribute
+      description: |
+        Delete an Extended Attribute. An Extended Attribute can be deleted while resources still hold values for it. Those values are not removed, and reads keep returning them. An update to the resource keeps the stored value, and it still counts toward the resource type's limit. Sending `null` for its key removes it; any other value for its key is ignored.
+
+        Creating an Extended Attribute with the same `slug` again applies it to the values that are still stored.
+      responses:
+        '204':
+          description: No Content
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /v2/settings/extensions/specifications/openapi:
     get:
       tags:
@@ -923,6 +1264,59 @@ components:
       schema:
         type: string
         format: string
+    ResourceType:
+      name: resource-type
+      description: The resource type the Extended Attributes apply to. Any unknown value returns a 404.
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ExtendedAttributeResourceType'
+      example: order
+    ExtendedAttributeSort:
+      name: sort
+      in: query
+      description: |
+        Specifies the order in which Extended Attributes will be returned. For more information, see [Sorting](/guides/Getting-Started/sorting).
+      required: false
+      schema:
+        type: string
+        default: '-created_at'
+        enum:
+          - id
+          - '-id'
+          - created_at
+          - '-created_at'
+          - updated_at
+          - '-updated_at'
+          - field_type
+          - '-field_type'
+          - name
+          - '-name'
+          - slug
+          - '-slug'
+        example: id
+        x-enumDescriptions:
+          id: Sort by UUID string in ascending order
+          '-id': Sort by UUID string in descending order
+          created_at: Sort chronologically from oldest to newest creation date
+          '-created_at': Sort chronologically from newest to oldest creation date
+          updated_at: Sort chronologically from oldest to newest update date
+          '-updated_at': Sort chronologically from newest to oldest update date
+          field_type: Sort field types alphabetically (A-Z)
+          '-field_type': Sort field types reverse alphabetically (Z-A)
+          name: Sort names alphabetically (A-Z)
+          '-name': Sort names reverse alphabetically (Z-A)
+          slug: Sort slugs alphabetically (A-Z)
+          '-slug': Sort slugs reverse alphabetically (Z-A)
+    ExtendedAttributeID:
+      name: extended-attribute-id
+      description: The unique identifier of the Extended Attribute.
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      example: 2b7d9e4a-1c35-4f8e-b6a2-0d9c7e1f3a58
   schemas:
     LinkURI:
       type:
@@ -2102,6 +2496,467 @@ components:
                   description: |
                     A unique identifier representing the current version of the resource that is a hashed string. When the resource changes, the `etag_id` will also change.
                   example: 6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b
+    ExtendedAttributeResourceType:
+      type: string
+      description: The resource type the Extended Attribute applies to.
+      enum:
+        - order
+        - order_item
+    ExtendedAttributeSlug:
+      type: string
+      description: |
+        The key the value is stored under in the resource's `extended_attributes` object. Uses only lowercase letters, numbers, underscores and hyphens.
+      pattern: ^[a-z0-9_-]{1,63}$
+      minLength: 1
+      maxLength: 63
+    ExtendedAttributeFieldType:
+      type: string
+      description: Specifies the type of the value.
+      enum:
+        - string
+        - integer
+        - boolean
+        - float
+        - date
+    ExtendedAttributeSearchable:
+      type: boolean
+      description: |
+        When `true`, the value can be used to filter the resource type's list endpoint. At most 10 Extended Attributes per resource type can be searchable. Turning this on does not make values already stored filterable; a resource's values become filterable the next time an update sends at least one key in `extended_attributes`. See [Changing an Extended Attribute](/docs/api/commerce-extensions/extended-attributes#changing-an-extended-attribute).
+    BaseExtendedAttribute:
+      type: object
+      required:
+        - id
+        - type
+        - resource_type
+        - name
+        - description
+        - slug
+        - field_type
+        - searchable
+        - links
+        - meta
+      properties:
+        id:
+          type: string
+          description: The unique identifier for the Extended Attribute.
+          format: uuid
+        type:
+          type: string
+          description: Specifies the type of the resource object, `extended_attribute` for an Extended Attribute.
+          const: extended_attribute
+        resource_type:
+          $ref: '#/components/schemas/ExtendedAttributeResourceType'
+          readOnly: true
+        name:
+          type: string
+          description: Specifies the name of this Extended Attribute.
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          description: Specifies the description for this Extended Attribute.
+          minLength: 0
+          maxLength: 255
+        slug:
+          $ref: '#/components/schemas/ExtendedAttributeSlug'
+          description: |
+            The key the value is stored under in the resource's `extended_attributes` object. Unique within the resource type. This field cannot be updated.
+        field_type:
+          $ref: '#/components/schemas/ExtendedAttributeFieldType'
+          description: Specifies the type of the value. This field cannot be updated.
+        searchable:
+          $ref: '#/components/schemas/ExtendedAttributeSearchable'
+          description: When `true`, the value can be used to filter the resource type's list endpoint.
+        links:
+          type: object
+          properties:
+            self:
+              $ref: '#/components/schemas/LinkURI'
+              description: Specifies the URI of the Extended Attribute.
+              example: /v2/settings/extensions/extended-attributes/order/2b7d9e4a-1c35-4f8e-b6a2-0d9c7e1f3a58
+        meta:
+          $ref: '#/components/schemas/Meta'
+    ExtendedAttributeAllowNullValues:
+      type: boolean
+      description: |
+        When `false`, resources must hold a value for the attribute that is not `null`. `allow_null_values` itself cannot be `null`.
+    ExtendedAttributeImmutable:
+      type: boolean
+      description: |
+        When `true`, the value on the resource cannot be changed once it is set to a value other than `null`. `immutable` itself cannot be `null`.
+    ExtendedAttributeBooleanValidation:
+      type: object
+      description: Validation rules for a `boolean` Extended Attribute.
+      properties:
+        allow_null_values:
+          $ref: '#/components/schemas/ExtendedAttributeAllowNullValues'
+        immutable:
+          $ref: '#/components/schemas/ExtendedAttributeImmutable'
+    BooleanExtendedAttribute:
+      allOf:
+        - $ref: '#/components/schemas/BaseExtendedAttribute'
+        - type: object
+          required:
+            - validation
+          properties:
+            field_type:
+              const: boolean
+            validation:
+              type: object
+              additionalProperties: false
+              required:
+                - boolean
+              properties:
+                boolean:
+                  $ref: '#/components/schemas/ExtendedAttributeBooleanValidation'
+    ExtendedAttributeDateValidation:
+      type: object
+      description: |
+        Validation rules for a `date` Extended Attribute. A date value is an RFC 3339 full-date string, `YYYY-MM-DD`, with no time and no offset. It is parsed with that fixed layout, so an impossible calendar date such as `2026-02-30` is rejected, and a value carrying a time or offset is rejected rather than truncated.
+      properties:
+        allow_null_values:
+          $ref: '#/components/schemas/ExtendedAttributeAllowNullValues'
+        immutable:
+          $ref: '#/components/schemas/ExtendedAttributeImmutable'
+    DateExtendedAttribute:
+      allOf:
+        - $ref: '#/components/schemas/BaseExtendedAttribute'
+        - type: object
+          required:
+            - validation
+          properties:
+            field_type:
+              const: date
+            validation:
+              type: object
+              additionalProperties: false
+              required:
+                - date
+              properties:
+                date:
+                  $ref: '#/components/schemas/ExtendedAttributeDateValidation'
+    ExtendedAttributeFloatValidation:
+      type: object
+      description: Validation rules for a `float` Extended Attribute.
+      properties:
+        allow_null_values:
+          $ref: '#/components/schemas/ExtendedAttributeAllowNullValues'
+        immutable:
+          $ref: '#/components/schemas/ExtendedAttributeImmutable'
+        min_value:
+          type:
+            - number
+            - 'null'
+          description: Specifies the minimum number that can be stored. Must not be greater than `max_value`.
+        max_value:
+          type:
+            - number
+            - 'null'
+          description: Specifies the maximum number that can be stored. Must not be less than `min_value`.
+    FloatExtendedAttribute:
+      allOf:
+        - $ref: '#/components/schemas/BaseExtendedAttribute'
+        - type: object
+          required:
+            - validation
+          properties:
+            field_type:
+              const: float
+            validation:
+              type: object
+              additionalProperties: false
+              required:
+                - float
+              properties:
+                float:
+                  $ref: '#/components/schemas/ExtendedAttributeFloatValidation'
+    ExtendedAttributeIntegerValidation:
+      type: object
+      description: Validation rules for an `integer` Extended Attribute.
+      properties:
+        allow_null_values:
+          $ref: '#/components/schemas/ExtendedAttributeAllowNullValues'
+        immutable:
+          $ref: '#/components/schemas/ExtendedAttributeImmutable'
+        min_value:
+          type:
+            - integer
+            - 'null'
+          description: Specifies the minimum whole number that can be stored. Must not be greater than `max_value`.
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+        max_value:
+          type:
+            - integer
+            - 'null'
+          description: Specifies the maximum whole number that can be stored. Must not be less than `min_value`.
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+    IntegerExtendedAttribute:
+      allOf:
+        - $ref: '#/components/schemas/BaseExtendedAttribute'
+        - type: object
+          required:
+            - validation
+          properties:
+            field_type:
+              const: integer
+            validation:
+              type: object
+              additionalProperties: false
+              required:
+                - integer
+              properties:
+                integer:
+                  $ref: '#/components/schemas/ExtendedAttributeIntegerValidation'
+    ExtendedAttributeStringValidation:
+      type: object
+      description: Validation rules for a `string` Extended Attribute.
+      properties:
+        allow_null_values:
+          $ref: '#/components/schemas/ExtendedAttributeAllowNullValues'
+        immutable:
+          $ref: '#/components/schemas/ExtendedAttributeImmutable'
+        min_length:
+          type:
+            - integer
+            - 'null'
+          description: Specifies the minimum number of characters that can be stored. Must not be greater than `max_length`.
+          minimum: 0
+          maximum: 65535
+        max_length:
+          type:
+            - integer
+            - 'null'
+          description: Specifies the maximum number of characters that can be stored. Must not be less than `min_length`.
+          minimum: 0
+          maximum: 65535
+        regex:
+          type:
+            - string
+            - 'null'
+          description: |
+            An [RE2](https://github.com/google/re2/wiki/Syntax) regular expression the value must match.
+          minLength: 0
+          maxLength: 1024
+        allowed_values:
+          type:
+            - array
+            - 'null'
+          description: |
+            The only values the attribute can hold. Each value must satisfy this block's `min_length`, `max_length` and `regex`. Use `null` to allow any value; an empty array is rejected. You can add or remove values at any time. Removing a value doesn't change resources that already store it, but later writes must use a remaining value. See [Changing an Extended Attribute](/docs/api/commerce-extensions/extended-attributes#changing-an-extended-attribute).
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 65535
+    StringExtendedAttribute:
+      allOf:
+        - $ref: '#/components/schemas/BaseExtendedAttribute'
+        - type: object
+          required:
+            - validation
+          properties:
+            field_type:
+              const: string
+            validation:
+              type: object
+              additionalProperties: false
+              required:
+                - string
+              properties:
+                string:
+                  $ref: '#/components/schemas/ExtendedAttributeStringValidation'
+    ExtendedAttribute:
+      oneOf:
+        - $ref: '#/components/schemas/BooleanExtendedAttribute'
+        - $ref: '#/components/schemas/DateExtendedAttribute'
+        - $ref: '#/components/schemas/FloatExtendedAttribute'
+        - $ref: '#/components/schemas/IntegerExtendedAttribute'
+        - $ref: '#/components/schemas/StringExtendedAttribute'
+      discriminator:
+        propertyName: field_type
+        mapping:
+          boolean: '#/components/schemas/BooleanExtendedAttribute'
+          date: '#/components/schemas/DateExtendedAttribute'
+          float: '#/components/schemas/FloatExtendedAttribute'
+          integer: '#/components/schemas/IntegerExtendedAttribute'
+          string: '#/components/schemas/StringExtendedAttribute'
+    BaseCreateExtendedAttribute:
+      type: object
+      required:
+        - type
+        - name
+        - description
+        - slug
+        - field_type
+        - searchable
+      properties:
+        type:
+          type: string
+          description: Specifies the type of the resource object, use `extended_attribute` for an Extended Attribute.
+          const: extended_attribute
+        name:
+          type: string
+          description: Specifies the name of this Extended Attribute.
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          description: Specifies the description for this Extended Attribute. Must be present and not `null`. An empty string is allowed.
+          minLength: 0
+          maxLength: 255
+        slug:
+          $ref: '#/components/schemas/ExtendedAttributeSlug'
+          description: |
+            The key the value is stored under in the resource's `extended_attributes` object. Must be unique within the resource type, and use only lowercase letters, numbers, underscores and hyphens. This field cannot be updated.
+        field_type:
+          $ref: '#/components/schemas/ExtendedAttributeFieldType'
+          description: Specifies the type of the value. This field cannot be updated.
+        searchable:
+          $ref: '#/components/schemas/ExtendedAttributeSearchable'
+    BooleanCreateExtendedAttribute:
+      allOf:
+        - $ref: '#/components/schemas/BaseCreateExtendedAttribute'
+        - type: object
+          required:
+            - validation
+          properties:
+            field_type:
+              const: boolean
+            validation:
+              type: object
+              required:
+                - boolean
+              properties:
+                boolean:
+                  allOf:
+                    - $ref: '#/components/schemas/ExtendedAttributeBooleanValidation'
+                    - required:
+                        - allow_null_values
+                        - immutable
+    DateCreateExtendedAttribute:
+      allOf:
+        - $ref: '#/components/schemas/BaseCreateExtendedAttribute'
+        - type: object
+          required:
+            - validation
+          properties:
+            field_type:
+              const: date
+            validation:
+              type: object
+              required:
+                - date
+              properties:
+                date:
+                  allOf:
+                    - $ref: '#/components/schemas/ExtendedAttributeDateValidation'
+                    - required:
+                        - allow_null_values
+                        - immutable
+    FloatCreateExtendedAttribute:
+      allOf:
+        - $ref: '#/components/schemas/BaseCreateExtendedAttribute'
+        - type: object
+          required:
+            - validation
+          properties:
+            field_type:
+              const: float
+            validation:
+              type: object
+              required:
+                - float
+              properties:
+                float:
+                  allOf:
+                    - $ref: '#/components/schemas/ExtendedAttributeFloatValidation'
+                    - required:
+                        - allow_null_values
+                        - immutable
+    IntegerCreateExtendedAttribute:
+      allOf:
+        - $ref: '#/components/schemas/BaseCreateExtendedAttribute'
+        - type: object
+          required:
+            - validation
+          properties:
+            field_type:
+              const: integer
+            validation:
+              type: object
+              required:
+                - integer
+              properties:
+                integer:
+                  allOf:
+                    - $ref: '#/components/schemas/ExtendedAttributeIntegerValidation'
+                    - required:
+                        - allow_null_values
+                        - immutable
+    StringCreateExtendedAttribute:
+      allOf:
+        - $ref: '#/components/schemas/BaseCreateExtendedAttribute'
+        - type: object
+          required:
+            - validation
+          properties:
+            field_type:
+              const: string
+            validation:
+              type: object
+              required:
+                - string
+              properties:
+                string:
+                  allOf:
+                    - $ref: '#/components/schemas/ExtendedAttributeStringValidation'
+                    - required:
+                        - allow_null_values
+                        - immutable
+    UpdateExtendedAttribute:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          description: Specifies the type of the resource object, use `extended_attribute` for an Extended Attribute.
+          const: extended_attribute
+        name:
+          type: string
+          description: Specifies the name of this Extended Attribute.
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          description: Specifies the description for this Extended Attribute. An empty string is allowed.
+          minLength: 0
+          maxLength: 255
+        slug:
+          $ref: '#/components/schemas/ExtendedAttributeSlug'
+          description: Cannot be updated. If present, must equal the stored value, or the request is rejected with a 400.
+        field_type:
+          $ref: '#/components/schemas/ExtendedAttributeFieldType'
+          description: Cannot be updated. If present, must equal the stored value, or the request is rejected with a 400.
+        searchable:
+          $ref: '#/components/schemas/ExtendedAttributeSearchable'
+        validation:
+          type: object
+          properties:
+            string:
+              $ref: '#/components/schemas/ExtendedAttributeStringValidation'
+            integer:
+              $ref: '#/components/schemas/ExtendedAttributeIntegerValidation'
+            float:
+              $ref: '#/components/schemas/ExtendedAttributeFloatValidation'
+            boolean:
+              $ref: '#/components/schemas/ExtendedAttributeBooleanValidation'
+            date:
+              $ref: '#/components/schemas/ExtendedAttributeDateValidation'
   responses:
     ListOfCustomAPIs:
       description: List of Custom APIs
@@ -2539,6 +3394,178 @@ components:
                     }
                   ]
                 }
+    ListOfExtendedAttributes:
+      description: List of Extended Attributes
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExtendedAttribute'
+              meta:
+                $ref: '#/components/schemas/PaginationMeta'
+              links:
+                $ref: '#/components/schemas/PaginationLinks'
+    ExtendedAttribute:
+      description: An Extended Attribute
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/ExtendedAttribute'
+          examples:
+            String Attribute:
+              summary: String Attribute With Regex
+              value:
+                data:
+                  id: 3c1e8a52-7f0d-4b9e-a2c6-5d8f1b3e7a90
+                  type: extended_attribute
+                  resource_type: order
+                  name: Tax Exemption Certificate
+                  description: The buyer's tax exemption certificate number, prefixed with the issuing state code.
+                  slug: tax_exemption_certificate
+                  field_type: string
+                  searchable: true
+                  validation:
+                    string:
+                      allow_null_values: false
+                      immutable: true
+                      min_length: null
+                      max_length: null
+                      regex: ^[A-Z]{2}-[0-9]{8}$
+                      allowed_values: null
+                  links:
+                    self: /v2/settings/extensions/extended-attributes/order/3c1e8a52-7f0d-4b9e-a2c6-5d8f1b3e7a90
+                  meta:
+                    timestamps:
+                      created_at: '2026-10-01T16:20:31.118Z'
+                      updated_at: '2026-10-01T16:20:31.118Z'
+            String Attribute With Allowed Values:
+              summary: String Attribute With Allowed Values
+              value:
+                data:
+                  id: 9a4f2c71-0e3b-4d58-b7a1-6c2e8f4d0b35
+                  type: extended_attribute
+                  resource_type: order
+                  name: Payment Terms
+                  description: The invoice payment terms agreed with the buyer.
+                  slug: payment_terms
+                  field_type: string
+                  searchable: true
+                  validation:
+                    string:
+                      allow_null_values: true
+                      immutable: false
+                      min_length: null
+                      max_length: null
+                      regex: null
+                      allowed_values:
+                        - net_30
+                        - net_60
+                        - net_90
+                  links:
+                    self: /v2/settings/extensions/extended-attributes/order/9a4f2c71-0e3b-4d58-b7a1-6c2e8f4d0b35
+                  meta:
+                    timestamps:
+                      created_at: '2026-10-01T16:20:31.118Z'
+                      updated_at: '2026-10-01T16:20:31.118Z'
+            Integer Attribute:
+              summary: Integer Attribute
+              value:
+                data:
+                  id: 5e7b0d93-2a6c-4f1e-8b4d-1f9a3c5e7d20
+                  type: extended_attribute
+                  resource_type: order_item
+                  name: Line Priority
+                  description: The fulfillment priority of the order item, 1 being the highest.
+                  slug: line_priority
+                  field_type: integer
+                  searchable: false
+                  validation:
+                    integer:
+                      allow_null_values: true
+                      immutable: false
+                      min_value: 1
+                      max_value: 5
+                  links:
+                    self: /v2/settings/extensions/extended-attributes/order_item/5e7b0d93-2a6c-4f1e-8b4d-1f9a3c5e7d20
+                  meta:
+                    timestamps:
+                      created_at: '2026-10-01T16:20:31.118Z'
+                      updated_at: '2026-10-01T16:20:31.118Z'
+            Float Attribute:
+              summary: Float Attribute
+              value:
+                data:
+                  id: 7d2c5f18-9b4e-4a3d-a0c7-8e1b6d2f4a63
+                  type: extended_attribute
+                  resource_type: order
+                  name: Discount Percentage
+                  description: The negotiated discount applied to the order, as a percentage.
+                  slug: discount_percentage
+                  field_type: float
+                  searchable: false
+                  validation:
+                    float:
+                      allow_null_values: true
+                      immutable: false
+                      min_value: 0
+                      max_value: 100
+                  links:
+                    self: /v2/settings/extensions/extended-attributes/order/7d2c5f18-9b4e-4a3d-a0c7-8e1b6d2f4a63
+                  meta:
+                    timestamps:
+                      created_at: '2026-10-01T16:20:31.118Z'
+                      updated_at: '2026-10-01T16:20:31.118Z'
+            Boolean Attribute:
+              summary: Boolean Attribute
+              value:
+                data:
+                  id: 1b8e4a27-6c3f-4d90-9e5a-2f7c0b8d1e46
+                  type: extended_attribute
+                  resource_type: order
+                  name: Gift Wrap
+                  description: Whether the order is to be gift wrapped.
+                  slug: gift_wrap
+                  field_type: boolean
+                  searchable: false
+                  validation:
+                    boolean:
+                      allow_null_values: false
+                      immutable: false
+                  links:
+                    self: /v2/settings/extensions/extended-attributes/order/1b8e4a27-6c3f-4d90-9e5a-2f7c0b8d1e46
+                  meta:
+                    timestamps:
+                      created_at: '2026-10-01T16:20:31.118Z'
+                      updated_at: '2026-10-01T16:20:31.118Z'
+            Date Attribute:
+              summary: Date Attribute
+              value:
+                data:
+                  id: 2b7d9e4a-1c35-4f8e-b6a2-0d9c7e1f3a58
+                  type: extended_attribute
+                  resource_type: order
+                  name: Requested Delivery Date
+                  description: The delivery date the buyer requested.
+                  slug: requested_delivery_date
+                  field_type: date
+                  searchable: true
+                  validation:
+                    date:
+                      allow_null_values: true
+                      immutable: false
+                  links:
+                    self: /v2/settings/extensions/extended-attributes/order/2b7d9e4a-1c35-4f8e-b6a2-0d9c7e1f3a58
+                  meta:
+                    timestamps:
+                      created_at: '2026-10-01T16:20:31.118Z'
+                      updated_at: '2026-10-01T16:20:31.118Z'
   requestBodies:
     CreateCustomAPI:
       required: true
@@ -2970,3 +3997,250 @@ components:
                     - birthday
                     - gifts
                     - priority
+    CreateExtendedAttribute:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                oneOf:
+                  - $ref: '#/components/schemas/BooleanCreateExtendedAttribute'
+                  - $ref: '#/components/schemas/DateCreateExtendedAttribute'
+                  - $ref: '#/components/schemas/FloatCreateExtendedAttribute'
+                  - $ref: '#/components/schemas/IntegerCreateExtendedAttribute'
+                  - $ref: '#/components/schemas/StringCreateExtendedAttribute'
+                discriminator:
+                  propertyName: field_type
+                  mapping:
+                    boolean: '#/components/schemas/BooleanCreateExtendedAttribute'
+                    date: '#/components/schemas/DateCreateExtendedAttribute'
+                    float: '#/components/schemas/FloatCreateExtendedAttribute'
+                    integer: '#/components/schemas/IntegerCreateExtendedAttribute'
+                    string: '#/components/schemas/StringCreateExtendedAttribute'
+          examples:
+            Create String Attribute:
+              summary: Create a String Attribute
+              value:
+                data:
+                  type: extended_attribute
+                  name: Tax Exemption Certificate
+                  description: The buyer's tax exemption certificate number, prefixed with the issuing state code.
+                  slug: tax_exemption_certificate
+                  field_type: string
+                  searchable: true
+                  validation:
+                    string:
+                      allow_null_values: false
+                      immutable: true
+                      min_length: null
+                      max_length: null
+                      regex: ^[A-Z]{2}-[0-9]{8}$
+                      allowed_values: null
+            Create String Attribute With Allowed Values:
+              summary: Create a String Attribute with Allowed Values
+              value:
+                data:
+                  type: extended_attribute
+                  name: Payment Terms
+                  description: The invoice payment terms agreed with the buyer.
+                  slug: payment_terms
+                  field_type: string
+                  searchable: true
+                  validation:
+                    string:
+                      allow_null_values: true
+                      immutable: false
+                      min_length: null
+                      max_length: null
+                      regex: null
+                      allowed_values:
+                        - net_30
+                        - net_60
+                        - net_90
+            Create Integer Attribute:
+              summary: Create an Integer Attribute
+              value:
+                data:
+                  type: extended_attribute
+                  name: Line Priority
+                  description: The fulfillment priority of the order item, 1 being the highest.
+                  slug: line_priority
+                  field_type: integer
+                  searchable: false
+                  validation:
+                    integer:
+                      allow_null_values: true
+                      immutable: false
+                      min_value: 1
+                      max_value: 5
+            Create Float Attribute:
+              summary: Create a Float Attribute
+              value:
+                data:
+                  type: extended_attribute
+                  name: Discount Percentage
+                  description: The negotiated discount applied to the order, as a percentage.
+                  slug: discount_percentage
+                  field_type: float
+                  searchable: false
+                  validation:
+                    float:
+                      allow_null_values: true
+                      immutable: false
+                      min_value: 0
+                      max_value: 100
+            Create Boolean Attribute:
+              summary: Create a Boolean Attribute
+              value:
+                data:
+                  type: extended_attribute
+                  name: Gift Wrap
+                  description: Whether the order is to be gift wrapped.
+                  slug: gift_wrap
+                  field_type: boolean
+                  searchable: false
+                  validation:
+                    boolean:
+                      allow_null_values: false
+                      immutable: false
+            Create Date Attribute:
+              summary: Create a Date Attribute
+              value:
+                data:
+                  type: extended_attribute
+                  name: Requested Delivery Date
+                  description: The delivery date the buyer requested.
+                  slug: requested_delivery_date
+                  field_type: date
+                  searchable: true
+                  validation:
+                    date:
+                      allow_null_values: true
+                      immutable: false
+    UpdateExtendedAttribute:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: '#/components/schemas/UpdateExtendedAttribute'
+          examples:
+            Change One Constraint:
+              summary: Change One Constraint
+              description: Sets `max_length` and keeps every other stored value, including `regex`.
+              value:
+                data:
+                  type: extended_attribute
+                  validation:
+                    string:
+                      max_length: 64
+            Clear a Constraint:
+              summary: Clear a Constraint
+              description: Sets `regex` to `null` to remove it, and keeps every other stored value.
+              value:
+                data:
+                  type: extended_attribute
+                  validation:
+                    string:
+                      regex: null
+            Update String Attribute:
+              summary: Update a String Attribute
+              value:
+                data:
+                  type: extended_attribute
+                  name: Tax Exemption Certificate
+                  description: The buyer's tax exemption certificate number, prefixed with the issuing state code.
+                  slug: tax_exemption_certificate
+                  searchable: true
+                  validation:
+                    string:
+                      allow_null_values: false
+                      immutable: true
+                      min_length: null
+                      max_length: null
+                      regex: ^[A-Z]{2}-[0-9]{8}$
+                      allowed_values: null
+            Update String Attribute With Allowed Values:
+              summary: Update a String Attribute with Allowed Values
+              value:
+                data:
+                  type: extended_attribute
+                  name: Payment Terms
+                  description: The invoice payment terms agreed with the buyer.
+                  slug: payment_terms
+                  searchable: true
+                  validation:
+                    string:
+                      allow_null_values: true
+                      immutable: false
+                      min_length: null
+                      max_length: null
+                      regex: null
+                      allowed_values:
+                        - net_30
+                        - net_60
+                        - net_90
+            Update Integer Attribute:
+              summary: Update an Integer Attribute
+              value:
+                data:
+                  type: extended_attribute
+                  name: Line Priority
+                  description: The fulfillment priority of the order item, 1 being the highest.
+                  slug: line_priority
+                  searchable: false
+                  validation:
+                    integer:
+                      allow_null_values: true
+                      immutable: false
+                      min_value: 1
+                      max_value: 5
+            Update Float Attribute:
+              summary: Update a Float Attribute
+              value:
+                data:
+                  type: extended_attribute
+                  name: Discount Percentage
+                  description: The negotiated discount applied to the order, as a percentage.
+                  slug: discount_percentage
+                  searchable: false
+                  validation:
+                    float:
+                      allow_null_values: true
+                      immutable: false
+                      min_value: 0
+                      max_value: 100
+            Update Boolean Attribute:
+              summary: Update a Boolean Attribute
+              value:
+                data:
+                  type: extended_attribute
+                  name: Gift Wrap
+                  description: Whether the order is to be gift wrapped.
+                  slug: gift_wrap
+                  searchable: false
+                  validation:
+                    boolean:
+                      allow_null_values: false
+                      immutable: false
+            Update Date Attribute:
+              summary: Update a Date Attribute
+              value:
+                data:
+                  type: extended_attribute
+                  name: Requested Delivery Date
+                  description: The delivery date the buyer requested.
+                  slug: requested_delivery_date
+                  searchable: true
+                  validation:
+                    date:
+                      allow_null_values: true
+                      immutable: false

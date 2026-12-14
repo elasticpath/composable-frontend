@@ -21,6 +21,9 @@ import type {
   CreateACustomFieldData,
   CreateACustomFieldErrors,
   CreateACustomFieldResponses,
+  CreateAnExtendedAttributeData,
+  CreateAnExtendedAttributeErrors,
+  CreateAnExtendedAttributeResponses,
   DeleteACustomApiData,
   DeleteACustomApiErrors,
   DeleteACustomApiResponses,
@@ -33,6 +36,9 @@ import type {
   DeleteACustomFieldData,
   DeleteACustomFieldErrors,
   DeleteACustomFieldResponses,
+  DeleteAnExtendedAttributeData,
+  DeleteAnExtendedAttributeErrors,
+  DeleteAnExtendedAttributeResponses,
   GetACustomApiData,
   GetACustomApiErrors,
   GetACustomApiResponses,
@@ -45,6 +51,9 @@ import type {
   GetACustomFieldData,
   GetACustomFieldErrors,
   GetACustomFieldResponses,
+  GetAnExtendedAttributeData,
+  GetAnExtendedAttributeErrors,
+  GetAnExtendedAttributeResponses,
   GetCustomEntriesSettingsData,
   GetCustomEntriesSettingsErrors,
   GetCustomEntriesSettingsResponses,
@@ -60,6 +69,9 @@ import type {
   ListCustomFieldsData,
   ListCustomFieldsErrors,
   ListCustomFieldsResponses,
+  ListExtendedAttributesData,
+  ListExtendedAttributesErrors,
+  ListExtendedAttributesResponses,
   PutACustomEntrySettingsData,
   PutACustomEntrySettingsErrors,
   PutACustomEntrySettingsResponses,
@@ -72,6 +84,9 @@ import type {
   UpdateACustomFieldData,
   UpdateACustomFieldErrors,
   UpdateACustomFieldResponses,
+  UpdateAnExtendedAttributeData,
+  UpdateAnExtendedAttributeErrors,
+  UpdateAnExtendedAttributeResponses,
 } from "./types.gen"
 
 export type Options<
@@ -538,6 +553,164 @@ export const updateACustomEntry = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: "bearer", type: "http" }],
     url: "/v2/settings/extensions/custom-apis/{custom-api-id}/entries/{custom-api-entry-id}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * List Extended Attributes
+ *
+ * Retrieves a list of the Extended Attributes for the resource type in the path.
+ *
+ * ## Filtering
+ * The following operators and attributes are available for [filtering](/guides/Getting-Started/filtering) Extended Attributes:
+ *
+ * | Attribute    | Operators                     | Example                                       |
+ * |--------------|-------------------------------|-----------------------------------------------|
+ * | `id`         | `lt`,`le`,`eq`,`gt`,`ge`,`in` | `eq(id,2b7d9e4a-1c35-4f8e-b6a2-0d9c7e1f3a58)` |
+ * | `created_at` | `lt`,`le`,`eq`,`gt`,`ge`      | `ge(created_at,2026-10-01T00:00:00.000Z)`     |
+ * | `updated_at` | `lt`,`le`,`eq`,`gt`,`ge`      | `le(updated_at,2026-10-01T00:00:00.000Z)`     |
+ * | `field_type` | `eq`,`in`                     | `eq(field_type,date)`                         |
+ * | `name`       | `eq`,`like`                   | `eq(name,"Tax Exemption Certificate")`        |
+ * | `slug`       | `eq`,`like`,`in`              | `like(slug,*delivery*)`                       |
+ *
+ * ## Sorting
+ * The following attributes are available for sorting. When specified, the results are sorted in ascending order based on the value of the field. To sort in descending order, prefix the attribute with `-`, for example, `-updated_at`. The default sort order is `created_at` in descending order.
+ * - `id`
+ * - `created_at`
+ * - `updated_at`
+ * - `field_type`
+ * - `name`
+ * - `slug`
+ *
+ */
+export const listExtendedAttributes = <ThrowOnError extends boolean = false>(
+  options: Options<ListExtendedAttributesData, ThrowOnError>,
+): RequestResult<
+  ListExtendedAttributesResponses,
+  ListExtendedAttributesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListExtendedAttributesResponses,
+    ListExtendedAttributesErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v2/settings/extensions/extended-attributes/{resource-type}",
+    ...options,
+  })
+
+/**
+ * Create an Extended Attribute
+ *
+ * Create an Extended Attribute for the resource type in the path. `resource_type` is taken from the path and ignored if sent in the body; the response carries it. The response's `validation` holds only the block for the Extended Attribute's `field_type`, with every constraint present and `null` where none is set.
+ *
+ * A request that would exceed the resource type's limit, or make more than 10 Extended Attributes `searchable`, is rejected with a 400. A `slug` already in use for the resource type is rejected with a 409.
+ *
+ */
+export const createAnExtendedAttribute = <ThrowOnError extends boolean = false>(
+  options: Options<CreateAnExtendedAttributeData, ThrowOnError>,
+): RequestResult<
+  CreateAnExtendedAttributeResponses,
+  CreateAnExtendedAttributeErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateAnExtendedAttributeResponses,
+    CreateAnExtendedAttributeErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v2/settings/extensions/extended-attributes/{resource-type}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * Delete an Extended Attribute
+ *
+ * Delete an Extended Attribute. An Extended Attribute can be deleted while resources still hold values for it. Those values are not removed, and reads keep returning them. An update to the resource keeps the stored value, and it still counts toward the resource type's limit. Sending `null` for its key removes it; any other value for its key is ignored.
+ *
+ * Creating an Extended Attribute with the same `slug` again applies it to the values that are still stored.
+ *
+ */
+export const deleteAnExtendedAttribute = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteAnExtendedAttributeData, ThrowOnError>,
+): RequestResult<
+  DeleteAnExtendedAttributeResponses,
+  DeleteAnExtendedAttributeErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteAnExtendedAttributeResponses,
+    DeleteAnExtendedAttributeErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v2/settings/extensions/extended-attributes/{resource-type}/{extended-attribute-id}",
+    ...options,
+  })
+
+/**
+ * Get an Extended Attribute
+ *
+ * Get an Extended Attribute.
+ */
+export const getAnExtendedAttribute = <ThrowOnError extends boolean = false>(
+  options: Options<GetAnExtendedAttributeData, ThrowOnError>,
+): RequestResult<
+  GetAnExtendedAttributeResponses,
+  GetAnExtendedAttributeErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetAnExtendedAttributeResponses,
+    GetAnExtendedAttributeErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v2/settings/extensions/extended-attributes/{resource-type}/{extended-attribute-id}",
+    ...options,
+  })
+
+/**
+ * Update an Extended Attribute
+ *
+ * Update an Extended Attribute. Only the fields you send are changed.
+ *
+ * - **Omitted fields** keep their stored values.
+ * - **`validation`** is merged key by key. For example, sending only `max_length` keeps the stored `regex`.
+ * - **Clearing a constraint**: set it to `null`.
+ * - **Cannot be `null`**: `validation`, the `field_type`'s block, `allow_null_values`, `immutable`, and any top-level field.
+ * - **Cannot be changed**: `slug` and `field_type`.
+ * - **Searchable limit**: a resource type can have at most 10 `searchable` Extended Attributes.
+ *
+ * A request that breaks any of these rules is rejected with a `400`, and the Extended Attribute is left unchanged.
+ *
+ * A change applies going forward only; see [Changing an Extended Attribute](/docs/api/commerce-extensions/extended-attributes#changing-an-extended-attribute).
+ *
+ */
+export const updateAnExtendedAttribute = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateAnExtendedAttributeData, ThrowOnError>,
+): RequestResult<
+  UpdateAnExtendedAttributeResponses,
+  UpdateAnExtendedAttributeErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    UpdateAnExtendedAttributeResponses,
+    UpdateAnExtendedAttributeErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: "bearer", type: "http" }],
+    url: "/v2/settings/extensions/extended-attributes/{resource-type}/{extended-attribute-id}",
     ...options,
     headers: {
       "Content-Type": "application/json",
