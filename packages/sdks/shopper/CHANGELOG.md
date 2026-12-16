@@ -1,5 +1,24 @@
 # @epcc-sdk/sdks-shopper
 
+## 0.17.0
+
+### Minor Changes
+
+- 4555cf49: Regenerate from the upstream `cart_checkout` spec (spec version 26.1214.8692617, published 2026-12-14T17:13:28Z).
+
+  Adds 52 exported symbols.
+
+  `Contact.name` and `Contact.email` on an order are now required, so code that builds a partial `Contact` stops compiling.
+
+- bc668da6: Regenerate from the upstream `catalog_search` spec (spec version 26.1203.8608112, published 2026-12-03T09:59:36Z).
+
+  Adds 28 exported symbols, including `bulkSearchOverrides`, which creates or updates the search overrides of up to 100 products in one request.
+
+  Some types change, so existing code can stop compiling:
+
+  - On a search override, `expires_at` is now `applies_to_releases_created_until`.
+  - `SearchOverrideField.owner`, `IndexableField.search_name`, `IndexableFieldsAttributes.categories_include_slugs` and `IndexableFieldsAttributes.index_variation_options` are now required. Code that builds these types, such as test data, must set them.
+
 ## 0.16.0
 
 ### Minor Changes
