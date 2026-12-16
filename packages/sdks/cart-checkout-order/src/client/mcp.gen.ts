@@ -3318,7 +3318,7 @@ export const updateAnOrderTool = (options?: ToolOptions) => {
     config: {
       title: "Update an Order",
       description:
-        "Updates an order's custom data, shipping, shipping address, status, order number or external reference; everything else on an order is immutable. It can cancel an order that is not fulfilled, or fulfill a paid one. Canceling does not refund.",
+        "Updates an order's custom data, extended attributes, shipping, shipping address, status, order number or external reference; everything else on an order is immutable. Extended attributes merge into those stored, and null removes a key. It can cancel an order that is not fulfilled, or fulfill a paid one. Canceling does not refund.",
       inputSchema: updateAnOrderInput,
       annotations: {
         readOnlyHint: false,
@@ -3429,7 +3429,7 @@ export const bulkUpdateOrderItemsTool = (options?: ToolOptions) => {
     config: {
       title: "Bulk Update Order Items",
       description:
-        "Bulk Update Order Items. This endpoint updates `extended_attributes` and any [custom data (Flows)](/docs/api/flows/flows-service-introduction) fields on one or more items of a placed order. It ignores other properties. `extended_attributes` is merged, not replaced; keys left out are kept as stored. The request changes the `updated_at` of each item that it updates, including when the item sends only custom data (Flows) fields. :::note This request is only accessible to client credentials token users with Seller Admin role. Non client credentials token users cannot access this endpoint. See [Permissions](/docs/authentication/tokens/permissions). :::",
+        "Updates extended_attributes on one or more items of a placed order. Keys merge into those stored: a value adds or changes a key, null removes it, and a key you leave out stays. Keys the store does not define are ignored. By default an error on any item stops the whole request; set options.update_all_or_nothing to false to update the valid items and list the failures in errors. A manual order returns 400. Needs a client credentials token. To change a single item, update that item instead.",
       inputSchema: bulkUpdateOrderItemsInput,
       annotations: {
         readOnlyHint: false,
@@ -3485,7 +3485,7 @@ export const updateAnOrderItemTool = (options?: ToolOptions) => {
     config: {
       title: "Update an Order Item",
       description:
-        "Update an Order Item. This endpoint updates `extended_attributes` and any [custom data (Flows)](/docs/api/flows/flows-service-introduction) fields on one item of a placed order. It ignores other properties. `extended_attributes` is merged, not replaced; keys left out are kept as stored. The request changes the item's `updated_at`, including when it sends only custom data (Flows) fields.",
+        "Updates extended_attributes on one item of a placed order, by order ID and order item ID. Keys merge into those stored: a value adds or changes a key, null removes it, and a key you leave out stays. Keys the store does not define are ignored, and an item holds at most 10. A manual order returns 400. Needs a client credentials token. To update several items in one request, update them in bulk instead.",
       inputSchema: updateAnOrderItemInput,
       annotations: {
         readOnlyHint: false,
