@@ -9,6 +9,9 @@ import type {
 } from "./client"
 import { client } from "./client.gen"
 import type {
+  BulkSearchOverridesData,
+  BulkSearchOverridesErrors,
+  BulkSearchOverridesResponses,
   CreateIndexableFieldsData,
   CreateIndexableFieldsErrors,
   CreateIndexableFieldsResponses,
@@ -1026,7 +1029,7 @@ export const listSearchOverrides = <ThrowOnError extends boolean = false>(
 /**
  * Delete search override
  *
- * Remove the search override for a product. The search override no longer shows on search hits. Search keeps matching the last search values until the product is next indexed.
+ * Remove the search override for a product. It no longer shows on search hits. Search keeps matching the last values from this override until the product is next indexed. When an organisation deletes a field the store has not set, shoppers in that organisation's stores match the product's catalog value.
  */
 export const deleteSearchOverride = <ThrowOnError extends boolean = false>(
   options: Options<DeleteSearchOverrideData, ThrowOnError>,
@@ -1084,7 +1087,7 @@ export const getSearchOverride = <ThrowOnError extends boolean = false>(
  *
  * Create or update the search override for one product. Send `fields` to set values, `cleared` to remove fields, or both. Fields you leave out stay unchanged. The first request creates the override.
  *
- * A name is a core product field, or a field configured for the tenant. A pattern such as `price.*.amount` is not a name. The value must match the field type. `admin_attributes` fields must be private. An invalid name or value is a validation error, `meta.field` names it, and nothing is stored. An `expires_at` in the past is stored and is not applied. `persist_across_releases` false keeps the override on releases that already have a search index, including a reindex or migration rebuild of those releases, and leaves it off a release created later. Omit it, or send true, and the override is written onto later releases as well. An omitted value reads back as true.
+ * A name is a core product field, or a field configured for the tenant. A pattern such as `price.*.amount` is not a name. The value must match the field type. `admin_attributes` fields must be private. An invalid name or value is a validation error, `meta.field` names it, and nothing is stored. An `applies_to_releases_created_until` in the past is stored and returned. A release requested at or before that instant receives the override, including on a later rebuild. A release requested after it shows the catalog value. List, GET, and update compare that instant with the current time to choose the field owner that is shown and to match a list filter on the name. `persist_across_releases` false keeps the override on releases that already have a search index, including a reindex or migration rebuild of those releases, and leaves it off a release created later. Omit it, or send true, and the override is written onto later releases as well. An omitted value reads back as true. `omitted_catalog_ids` names catalogs whose search indexes omit the product. Leave it out to keep the stored list. An empty array clears that list and does not put the product back into a search index that already omitted it. On a store list, GET, or update, `meta.organisation_omits_all_catalogs` is true while the organisation has omitted the product from every catalog, whatever the date on that override. It is absent when that override names a catalog or is not set. A store update cannot set it, and the store's `omitted_catalog_ids` stays the list the store stored.
  *
  */
 export const updateSearchOverride = <ThrowOnError extends boolean = false>(
@@ -1107,6 +1110,43 @@ export const updateSearchOverride = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/pcm/catalogs/search/overrides/{product_id}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * Create or update search overrides in bulk
+ *
+ * Create or update the search overrides of several products in one request. Each entry in `data` is one product: its `id` and the same `attributes` as a single update. Each product is written on its own, with the same rules as a single update. Fields you leave out stay unchanged. Leave out `applies_to_releases_created_until` and the stored instant is removed. Leave out `persist_across_releases` and it reads back as true. Leave out `omitted_catalog_ids` to keep the stored list.
+ *
+ * A well-formed request returns 200 even when some products fail. `results` has one entry per product, in request order. A stored product returns its `id` and `status` `success`. Use GET to read the stored override. A product that fails returns `status` `failed`, the `attributes` you sent, and an `error`. A failed product is not stored, and it does not stop the other products. Shoppers see a stored override once search catches up; the response does not wait for that.
+ *
+ * Send from 1 to 100 products, each product `id` once. An empty `data`, more than 100 products, or the same product `id` twice returns 400, and no product is stored.
+ *
+ */
+export const bulkSearchOverrides = <ThrowOnError extends boolean = false>(
+  options: Options<BulkSearchOverridesData, ThrowOnError>,
+): RequestResult<
+  BulkSearchOverridesResponses,
+  BulkSearchOverridesErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    BulkSearchOverridesResponses,
+    BulkSearchOverridesErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "BearerToken",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/pcm/catalogs/search/overrides/bulk",
     ...options,
     headers: {
       "Content-Type": "application/json",

@@ -596,6 +596,7 @@ apis:
       override/operation-property-override:
         operationIds:
           ReindexTenantReleases: ../overrides/mcp/catalog-search/ReindexTenantReleases.yaml
+          bulkSearchOverrides: ../overrides/mcp/catalog-search/bulkSearchOverrides.yaml
           createIndexableFields: ../overrides/mcp/catalog-search/createIndexableFields.yaml
           createSearchProfile: ../overrides/mcp/catalog-search/createSearchProfile.yaml
           createSearchRule: ../overrides/mcp/catalog-search/createSearchRule.yaml

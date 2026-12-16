@@ -1,5 +1,7 @@
 x-mcp-description: >-
   Deletes an indexable fields configuration by ID, removing its custom fields
-  and settings from the search index definition. Reindex the catalog releases
-  afterwards for the change to apply. It returns 403 for organization-owned
-  fields and 409 while a reindex is queued or running.
+  and settings from the search index definition. A store then uses its
+  organization's indexable fields. Reindex the catalog releases afterwards for
+  the change to apply. It returns 403 for organization-owned fields, and 409
+  while a reindex is queued or running or when a search profile or search rule
+  uses a field that would stop being indexed or sortable.

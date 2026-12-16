@@ -303,6 +303,13 @@ export type IndexableFieldsRequestAttributes = {
    *
    */
   stem?: boolean
+  /**
+   * Writes each node's slug into the category values in `meta.search.categories.lvl0`, `lvl1` and so on, as `Name#slug` joined by ` > `, for example `Shoes#shoes > Running#running`. A node with no slug is written as `Name#`. Shoppers can then read the slug from a category facet value by splitting at the last `#`.
+   * On create, defaults to `false`. On update, leaving it out keeps the current value. Changing it takes effect after the catalog is reindexed. Changing it is not checked against search profiles or search rules that filter on category values; update those to match the new values.
+   *
+   */
+  categories_include_slugs?: boolean
+  index_variation_options?: IndexVariationOptionsRequest
 }
 
 export type IndexableFieldsAttributes = {
@@ -331,6 +338,41 @@ export type IndexableFieldsAttributes = {
    *
    */
   stem?: boolean
+  /**
+   * Whether each category value in `meta.search.categories.lvl0`, `lvl1` and so on carries the node's slug, as `Name#slug`. `false` when it has never been set.
+   *
+   */
+  categories_include_slugs: boolean
+  index_variation_options: IndexVariationOptions
+}
+
+/**
+ * Indexes each product's variation options in `meta.search.variation_options`, separately for parent products and child products. Both are off by default. A filter on these fields matches only products whose side is on. Changing either takes effect after the catalog is reindexed. On update, leaving a key or the object out keeps the current value. Turning off the last side is refused while a search profile or search rule names one of the fields.
+ *
+ */
+export type IndexVariationOptionsRequest = {
+  /**
+   * Indexes the variation options of parent products. On create, defaults to `false`.
+   */
+  parent_products?: boolean
+  /**
+   * Indexes the variation options of child products. On create, defaults to `false`.
+   */
+  child_products?: boolean
+}
+
+/**
+ * Whether parent products and child products carry their variation options in `meta.search.variation_options`.
+ */
+export type IndexVariationOptions = {
+  /**
+   * Whether parent products carry their variation options.
+   */
+  parent_products: boolean
+  /**
+   * Whether child products carry their variation options.
+   */
+  child_products: boolean
 }
 
 export type IndexableFieldsMeta = {
@@ -339,11 +381,12 @@ export type IndexableFieldsMeta = {
 
 export type IndexableFieldRequest = {
   /**
-   * The name of the field to index. Two formats are supported:
+   * The name of the field to index. These formats are supported:
    *
    * - **Extension fields**: `extensions.products(<template_slug>).<field_name>` — indexes a field from a product extension template. The field must exist and be enabled in the flows service.
    * - **Shopper attribute fields**: `shopper_attributes.<attribute_name>` — indexes a merchant-defined shopper attribute. At store level, the type comes from the store's `shopper` attribute definition for that name, or `string` with no definition. At organization level, always typed as `string`. The attribute name must be no longer than **64 characters** and can only contain alphanumeric characters, underscores (`_`), and hyphens (`-`).
    * - **Admin attribute fields**: `admin_attributes.<attribute_name>` — indexes a merchant-defined admin attribute. At store level, the type comes from the store's `admin` attribute definition for that name, or `string` with no definition. At organization level, always typed as `string`. The attribute name must be no longer than **64 characters** and can only contain alphanumeric characters, underscores (`_`), and hyphens (`-`).
+   * - **JSON Child Fields**: `<root>.<path>` — indexes one value inside a JSON Root Field (see `json_string`). `<root>` is the JSON Root Field's name. `<path>` is the JSON keys leading to the value, separated by `.`, each spelled exactly as in the product's JSON. In `extensions.products(Details).attributes.Color Rendering Index (CRI)`, the keys are `attributes` and `Color Rendering Index (CRI)`. A key can hold spaces, `/`, parentheses and other characters, but cannot be empty. Shoppers filter, facet and sort on the field's `search_name`, returned in the response.
    *
    */
   name: string
@@ -376,7 +419,7 @@ export type IndexableFieldRequest = {
    */
   symbols_to_index?: Array<string>
   /**
-   * Marks a `string` field whose value is a stringified JSON object as a JSON Root Field. A JSON Root Field is not indexed itself. Its top-level keys are indexed by declaring JSON Child Fields named `<root>.<key>`, for example `extensions.products(Details).attributes.color`.
+   * Marks a `string` field whose value is a stringified JSON object as a JSON Root Field. A JSON Root Field is not indexed itself. Its values are indexed by declaring JSON Child Fields named `<root>.<path>`, where the path is one or more keys separated by dots leading to a value at any depth, for example `extensions.products(Details).attributes.color` or `extensions.products(Details).attributes.dc_009.US`. If the JSON has a key that contains the whole path with its dots, such as `"dc_009.US"`, that key is read. Only when it is absent are the nested objects read, such as `{"dc_009": {"US": 0}}`. One JSON Child Field cannot be a path prefix of another, so `<root>.a.b` and `<root>.a.b.c` cannot be declared together. A JSON Child Field key can hold spaces, `/`, parentheses and other characters, but cannot be empty, such as `extensions.products(Details).attributes.Color Rendering Index (CRI)`. The field keeps that `name`. Its search name replaces each key character outside letters, digits, `_` and `-` with `_`, here `extensions.products(Details).attributes.Color_Rendering_Index__CRI_`, and filters, facets and sorts use the search name. The response returns it in `search_name`. Two fields with the same search name, such as `Odor/Scent` and `Odor Scent` under one root, are rejected.
    *
    */
   json_string?: boolean
@@ -389,9 +432,14 @@ export type IndexableFieldRequest = {
 
 export type IndexableField = {
   /**
-   * The name of the field.
+   * The name of the field, as configured.
    */
   name: string
+  /**
+   * The name shoppers filter, facet and sort on, and that search profiles, search rules and search overrides use. In most cases it equals `name`. It differs only for a JSON Child Field whose key holds a character outside letters, digits, `_` and `-`, each of which becomes `_`. Send `name`, not `search_name`, on an update.
+   *
+   */
+  readonly search_name: string
   type: FieldType
   /**
    * Enables faceting on the field.
@@ -963,13 +1011,17 @@ export type SearchOverrideAttributes = {
     [key: string]: SearchOverrideField
   }
   /**
-   * The instant the override stops being applied. When this instant is before the current time, the override is not written onto the index and is not copied onto a later index. A value already in the index stays. Omitted means the override does not expire until it is cleared or superseded.
+   * The latest time a release can have been requested and still receive this override. A past instant is stored and returned. A release requested at or before this instant receives the override, including when its search index is rebuilt after this instant has passed. A value already in the index stays until that index is next built. A release requested after this instant shows the catalog value, and the product is not omitted. Omit it and there is no instant. List, GET, and update are not for one release. They compare this instant with the current time to choose the field owner that is shown and to match a list filter on the name.
    */
-  expires_at?: string
+  applies_to_releases_created_until?: string
   /**
    * When false, the override is written only onto releases that already have a search index. A reindex or a migration rebuild of one of those releases keeps it. A release created later does not. True, and omitted, write the override onto later releases as well. Omitted reads back as true.
    */
   persist_across_releases?: boolean
+  /**
+   * Catalogs whose search indexes omit this product. Each entry is a catalog id. `all` omits the product from every catalog of the tenant and must be the only entry. A list with `all` and a catalog id is refused. An empty array names no catalog. A search index that already omitted the product does not get it back until that index is next built. The product stays in the catalog.
+   */
+  omitted_catalog_ids?: Array<string>
 }
 
 export type SearchOverrideField = {
@@ -981,6 +1033,11 @@ export type SearchOverrideField = {
    * True when the value changes search and is left off the search hit. False when the hit shows the value.
    */
   private: boolean
+  owner: ResourceOwner
+  /**
+   * True on a store list or GET when this organisation value is shown because the store cleared the field. Omitted when the store did not clear it, and omitted on an organisation list or GET.
+   */
+  cleared_at_store?: boolean
 }
 
 export type SearchOverrideMeta = {
@@ -992,6 +1049,10 @@ export type SearchOverrideMeta = {
    * The date and time the search override was last updated.
    */
   updated_at: string
+  /**
+   * On a store list, GET, or update, true while the organisation has omitted this product from every catalog, whatever the date on that override. Absent when that organisation override names a catalog or is not set. A store update cannot set this value. The store's `omitted_catalog_ids` stays the list the store stored.
+   */
+  organisation_omits_all_catalogs?: boolean
 }
 
 export type SearchOverrideFieldInput = {
@@ -1027,9 +1088,9 @@ export type UpdateSearchOverrideAttributes = {
     [key: string]: SearchOverrideFieldInput
   }
   /**
-   * The instant the override stops being applied. When this instant is before the current time, the override is not written onto the index and is not copied onto a later index. A value already in the index stays. Omit means the override does not expire until it is cleared or superseded.
+   * The latest time a release can have been requested and still receive this override. A past instant is stored and returned. A release requested at or before this instant receives the override, including when its search index is rebuilt after this instant has passed. A value already in the index stays until that index is next built. A release requested after this instant shows the catalog value, and the product is not omitted. Omit it and there is no instant. List, GET, and update are not for one release. They compare this instant with the current time to choose the field owner that is shown and to match a list filter on the name.
    */
-  expires_at?: string
+  applies_to_releases_created_until?: string
   /**
    * When false, the override is written only onto releases that already have a search index. A reindex or a migration rebuild of one of those releases keeps it. A release created later does not. True, and omitted, write the override onto later releases as well. An omitted value reads back as true.
    */
@@ -1037,10 +1098,15 @@ export type UpdateSearchOverrideAttributes = {
   /**
    * The field names whose override to remove. A name follows the same rule as `fields`: a core product field that is not a pattern, or a name configured on the tenant's indexable fields. A name indexed as an object, such as `price`, is rejected. A cleared field is removed from the search hit's `meta.search_overrides`.
    *
-   * Search keeps the field's last override value until the product is next indexed. The catalog value is not put back.
+   * A cleared field is removed from the search hit. Search keeps matching the last value from this override until the product is next indexed. When a store clears a field the organisation also set, list and GET still return that organisation value with `cleared_at_store`, and shoppers match the product's catalog value. When an organisation clears a field the store has not set, shoppers in that organisation's stores match the product's catalog value.
    *
    */
   cleared?: Array<string>
+  /**
+   * Catalogs whose search indexes omit this product. Each entry is a catalog id. `all` omits the product from every catalog of the tenant and must be the only entry. A list with `all` and a catalog id is refused. Send an empty array to clear the stored list. That does not put the product back into a search index that already omitted it. Leave this out to keep the stored list. A catalog id that matches no index of this tenant omits nothing. The product stays in the catalog.
+   *
+   */
+  omitted_catalog_ids?: Array<string>
 }
 
 export type UpdateSearchOverrideRequest = {
@@ -1048,6 +1114,42 @@ export type UpdateSearchOverrideRequest = {
     type: SearchOverrideType
     attributes: UpdateSearchOverrideAttributes
   }
+}
+
+export type BulkSearchOverridesRequest = {
+  /**
+   * One entry per product.
+   */
+  data: Array<BulkSearchOverrideOp>
+}
+
+export type BulkSearchOverrideOp = {
+  /**
+   * The ID of the product the search override applies to.
+   */
+  id: string
+  type: SearchOverrideType
+  attributes: UpdateSearchOverrideAttributes
+}
+
+export type BulkSearchOverridesResponse = {
+  /**
+   * One entry per product, in request order.
+   */
+  results: Array<BulkSearchOverrideResult>
+}
+
+export type BulkSearchOverrideResult = {
+  /**
+   * The ID of the product.
+   */
+  id: string
+  /**
+   * `success` when the override was stored. `failed` when it was not.
+   */
+  status: "success" | "failed"
+  attributes?: UpdateSearchOverrideAttributes
+  error?: CatalogSearchError
 }
 
 export type CreateStopwordSetRequest = {
@@ -1720,7 +1822,7 @@ export type SearchIndexMeta = {
    */
   release_id: string
   /**
-   * Whether the search index is out of sync and needs to re-indexed.
+   * Whether the search index needs to be reindexed. A search index is out of sync after any indexable fields change that affects indexing and stays out of sync until reindexed.
    */
   out_of_sync: boolean
   owner: ResourceOwner
@@ -1799,6 +1901,8 @@ export type CatalogSearchJobAttributes = {
     | "delete-release"
     | "reindex-tenant-releases"
     | "migrate-store-to-cluster"
+    | "migrate-organization-to-cluster"
+    | "migrate-catalog-to-cluster"
 }
 
 /**
@@ -1872,6 +1976,98 @@ export type CatalogSearchError = {
   meta?: {
     [key: string]: unknown
   }
+}
+
+export type ListIndexableFieldsResponseWritable = {
+  data: Array<IndexableFieldsWritable>
+}
+
+export type IndexableFieldsResponseWritable = {
+  data: IndexableFieldsWritable
+}
+
+export type IndexableFieldsWritable = {
+  /**
+   * A unique identifier of the indexable fields.
+   */
+  id: string
+  type: IndexableFieldsType
+  attributes: IndexableFieldsAttributesWritable
+  meta: IndexableFieldsMeta
+}
+
+export type IndexableFieldsAttributesWritable = {
+  /**
+   * IndexableFields
+   *
+   * A collection of indexable fields
+   */
+  fields?: Array<IndexableFieldWritable>
+  /**
+   * Per-field configuration for core product fields (e.g. name, description).
+   */
+  core_field_overrides?: Array<CoreFieldOverride>
+  /**
+   * Characters used as token separators across the entire collection.
+   *
+   */
+  token_separators?: Array<string>
+  /**
+   * Characters indexed as part of tokens across the entire collection.
+   *
+   */
+  symbols_to_index?: Array<string>
+  /**
+   * Whether word stemming is enabled across every text field in the index. Omitted when it has never been set, in which case the default of `true` applies. A `stem` value on an individual field or core field override takes precedence over this setting for that field.
+   *
+   */
+  stem?: boolean
+  /**
+   * Whether each category value in `meta.search.categories.lvl0`, `lvl1` and so on carries the node's slug, as `Name#slug`. `false` when it has never been set.
+   *
+   */
+  categories_include_slugs: boolean
+  index_variation_options: IndexVariationOptions
+}
+
+export type IndexableFieldWritable = {
+  /**
+   * The name of the field, as configured.
+   */
+  name: string
+  type: FieldType
+  /**
+   * Enables faceting on the field.
+   */
+  facetable?: boolean
+  /**
+   * When set to true, the field will be sortable. Default: true for numbers, false otherwise.
+   */
+  sortable?: boolean
+  /**
+   * Language of the field's text, as an [ISO 639-1 code](https://en.wikipedia.org/wiki/List_of_ISO_639_language_codes). Omitted when none was configured, in which case the field is indexed as en — omitting it and setting en are identical.
+   */
+  locale?: string
+  stem?: Stem
+  /**
+   * Deprecated. Prefer the index-wide `token_separators`. Per-field token separators for this field, overriding the index-wide value. An empty array defers to the index-wide setting.
+   *
+   *
+   * @deprecated
+   */
+  token_separators?: Array<string>
+  /**
+   * Deprecated. Prefer the index-wide `symbols_to_index`. Per-field special characters to index for this field, overriding the index-wide value. An empty array defers to the index-wide setting.
+   *
+   *
+   * @deprecated
+   */
+  symbols_to_index?: Array<string>
+  /**
+   * `true` when the field is a JSON Root Field: a `string` field holding a stringified JSON object whose keys are indexed as JSON Child Fields. Omitted otherwise.
+   *
+   */
+  json_string?: boolean
 }
 
 /**
@@ -2478,7 +2674,8 @@ export type DeleteIndexableFieldsErrors = {
    */
   403: CatalogSearchErrorResponse
   /**
-   * Conflict - reindexing job queued or in progress
+   * Conflict - reindexing job queued or in progress, or the delete would invalidate a search profile or search rule. After a store's indexable fields are deleted, the store uses its organization's indexable fields. The delete is refused when a search profile or search rule names a field that would then stop being indexed, or a search profile sorts on a field that would then stop being sortable. A variation option field stops being indexed when neither parent products nor child products index variation options after the delete.
+   *
    */
   409: CatalogSearchErrorResponse
   /**
@@ -3388,6 +3585,37 @@ export type UpdateSearchOverrideResponses = {
 
 export type UpdateSearchOverrideResponse =
   UpdateSearchOverrideResponses[keyof UpdateSearchOverrideResponses]
+
+export type BulkSearchOverridesData = {
+  body: BulkSearchOverridesRequest
+  path?: never
+  query?: never
+  url: "/pcm/catalogs/search/overrides/bulk"
+}
+
+export type BulkSearchOverridesErrors = {
+  /**
+   * The request is empty, has more than 100 products, or names a product twice. No product is stored.
+   */
+  400: CatalogSearchErrorResponse
+  /**
+   * Internal server error. There was a system failure in the platform.
+   */
+  500: CatalogSearchErrorResponse
+}
+
+export type BulkSearchOverridesError =
+  BulkSearchOverridesErrors[keyof BulkSearchOverridesErrors]
+
+export type BulkSearchOverridesResponses = {
+  /**
+   * Each product was stored or failed on its own
+   */
+  200: BulkSearchOverridesResponse
+}
+
+export type BulkSearchOverridesResponse2 =
+  BulkSearchOverridesResponses[keyof BulkSearchOverridesResponses]
 
 export type ListSearchRuleGroupsData = {
   body?: never

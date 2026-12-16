@@ -138,6 +138,8 @@ describe("the /zod entry", () => {
           "delete-release",
           "reindex-tenant-releases",
           "migrate-store-to-cluster",
+          "migrate-organization-to-cluster",
+          "migrate-catalog-to-cluster",
         ],
         path: ["attributes", "type"],
       }),

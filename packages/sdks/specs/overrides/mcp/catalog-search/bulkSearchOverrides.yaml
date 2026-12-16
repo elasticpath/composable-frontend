@@ -1,0 +1,9 @@
+x-mcp-risk: update
+x-mcp-description: >-
+  Creates or updates the search overrides of 1 to 100 products in one request,
+  with the same rules for each product as a single update. Products are stored
+  one by one, so some can fail while others succeed. Such a request still
+  returns 200: read the status of each result, and the error of each failed one.
+  Leaving out applies_to_releases_created_until removes the stored date, and
+  leaving out persist_across_releases resets it to true. An empty list, more
+  than 100 products or a repeated product ID returns 400 and stores nothing.
