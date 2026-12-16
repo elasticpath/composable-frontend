@@ -1,4 +1,4 @@
-import { ReactNode, Suspense } from "react";
+import { ReactNode } from "react";
 import localFont from "next/font/local";
 import { getStoreInitialState } from "src/lib/get-store-initial-state";
 import { Providers } from "../providers";
@@ -6,6 +6,7 @@ import Header from "src/components/header/Header";
 import { Toaster } from "src/components/toast/toaster";
 import Footer from "src/components/footer/Footer";
 import { createElasticPathClient } from "src/lib/create-elastic-path-client";
+import { requireSupportedLocale } from "src/lib/require-supported-locale";
 
 const { SITE_NAME } = process.env;
 const baseUrl = process.env.NEXT_PUBLIC_VERCEL_URL
@@ -43,23 +44,21 @@ export default async function StoreLayout({
   children: ReactNode;
   params: Promise<{ lang: string }>;
 }) {
-  const resolvedParams = await params;
-  const lang = resolvedParams?.lang;
+  const { lang } = await params;
+  requireSupportedLocale(lang);
 
   const client = await createElasticPathClient();
   const initialState = await getStoreInitialState(client);
 
   return (
-    <html lang={lang || "en"} className={inter.variable}>
+    <html lang={lang} className={inter.variable}>
       <body>
         {/* headless ui needs this div - https://github.com/tailwindlabs/headlessui/issues/2752#issuecomment-1745272229 */}
         <div>
           <Providers initialState={initialState}>
             <Header lang={lang} />
             <Toaster />
-            <Suspense>
-              <main>{children}</main>
-            </Suspense>
+            <main>{children}</main>
             <Footer />
           </Providers>
         </div>
