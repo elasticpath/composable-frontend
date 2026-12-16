@@ -1,0 +1,8 @@
+x-mcp-description: >-
+  Updates extended_attributes on one or more items of a placed order. Keys merge
+  into those stored: a value adds or changes a key, null removes it, and a key
+  you leave out stays. Keys the store does not define are ignored. By default an
+  error on any item stops the whole request; set options.update_all_or_nothing to
+  false to update the valid items and list the failures in errors. A manual order
+  returns 400. Needs a client credentials token. To change a single item, update
+  that item instead.

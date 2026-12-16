@@ -78,6 +78,8 @@ apis:
           getAnOrder: ../overrides/mcp/cart-checkout-order/getAnOrder.yaml
           updateAnOrder: ../overrides/mcp/cart-checkout-order/updateAnOrder.yaml
           getOrderItems: ../overrides/mcp/cart-checkout-order/getOrderItems.yaml
+          bulkUpdateOrderItems: ../overrides/mcp/cart-checkout-order/bulkUpdateOrderItems.yaml
+          updateAnOrderItem: ../overrides/mcp/cart-checkout-order/updateAnOrderItem.yaml
           anonymizeOrders: ../overrides/mcp/cart-checkout-order/anonymizeOrders.yaml
           confirmOrder: ../overrides/mcp/cart-checkout-order/confirmOrder.yaml
           paymentSetup: ../overrides/mcp/cart-checkout-order/paymentSetup.yaml
