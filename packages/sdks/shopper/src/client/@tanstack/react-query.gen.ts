@@ -17,6 +17,7 @@ import {
   bulkDeleteCustomDiscountsFromCart,
   bulkDeleteTaxItemsFromCart,
   bulkUpdateItemsInCart,
+  bulkUpdateOrderItems,
   cancelATransaction,
   captureATransaction,
   checkoutApi,
@@ -155,6 +156,7 @@ import {
   updateACart,
   updateACartItem,
   updateAnOrder,
+  updateAnOrderItem,
   updateATaxItem,
   updateCartPaymentIntent,
   updateCatalog,
@@ -194,6 +196,9 @@ import type {
   BulkUpdateItemsInCartData,
   BulkUpdateItemsInCartError,
   BulkUpdateItemsInCartResponse,
+  BulkUpdateOrderItemsData,
+  BulkUpdateOrderItemsError,
+  BulkUpdateOrderItemsResponse,
   CancelATransactionData,
   CancelATransactionError,
   CancelATransactionResponse,
@@ -594,6 +599,9 @@ import type {
   UpdateACartResponse,
   UpdateAnOrderData,
   UpdateAnOrderError,
+  UpdateAnOrderItemData,
+  UpdateAnOrderItemError,
+  UpdateAnOrderItemResponse,
   UpdateAnOrderResponse,
   UpdateATaxItemData,
   UpdateATaxItemResponse,
@@ -4992,6 +5000,16 @@ export const getCustomerOrdersQueryKey = (
  * | `updated_at` | `date` | `eq` / `gt` / `ge`/ `le`/ `lt` | `lt(updated_at,YYYY-MM-DD)` |
  * | `external_ref` | `string` | `eq` / `like` | `like(external_ref,16be*)` |
  * | `order_number` | `string` | `eq` / `like` | `like(order_number,123*)` |
+ * | `extended_attributes.<key>` | The key's `field_type` | `eq` | `eq(extended_attributes.color,red)` |
+ * | `items.extended_attributes.<key>` | The key's `field_type` | `eq` | `eq(items.extended_attributes.color,red)` |
+ * ### Product ID
+ * The `product_id` filter is case-sensitive. It finds only the product IDs that have the same case as the value.
+ * ### Extended Attributes
+ * You can filter by an extended attribute only when its definition is `searchable`. See [Changing an Extended Attribute](/docs/api/commerce-extensions/extended-attributes#changing-an-extended-attribute).
+ * - `items.extended_attributes.<key>` returns orders where at least one item has the value.
+ * - A key that is not searchable returns `400 Bad Request`.
+ * - A value that is not of the key's expected `field_type` returns `400 Bad Request`.
+ * - Orders written before the key became searchable are found only after their next write that sends a key at that level.
  * ### Includes
  * You can include related resources with the order response by using the `include` query parameter.
  * | Name | Optional | Type | Description |
@@ -5058,17 +5076,16 @@ export const getAnOrderOptions = (options: Options<GetAnOrderData>) =>
 /**
  * Update an Order
  *
- * You can only update custom data, `shipping`, `shipping_address`, and status of orders. All other settings in the order object are immutable.
- *
- * This endpoint allows you to:
- *
- * - **Update an order number and external reference**: You can update an existing order that does not have an `order_number` and `external_ref`, modify the `order_number` and `external_ref` values, or remove them by passing an empty value in the `order_number` and `external_ref` fields.
- * - **Cancel an order**: You can cancel an order only if it has not been fulfilled.
- * - **Fulfill an order**: You can fulfill a paid order only.
+ * This endpoint updates the fields below and any [custom data (Flows)](/docs/api/flows/flows-service-introduction) fields. It ignores other properties.
+ * - `order_number` and `external_ref`: update or remove them. Send an empty string to remove.
+ * - [`extended_attributes`](/docs/api/commerce-extensions/extended-attributes): see the request body for the rules.
+ * - `shipping_address`
+ * - `status`: set to `cancelled` to cancel an order that is not fulfilled yet. Other values follow from the payment and shipping status.
+ * - `shipping`: set to `fulfilled` to fulfill a paid order.
  *
  * :::caution
  *
- * You can update `shipping`, `shipping_address`, and status of an order only if the order is not fulfilled. You can use the refund API to refund an order only if the payment status is `paid`. Canceling an order does not automatically refund a payment. You must refund the orders manually.
+ * You can update `shipping`, `shipping_address`, and status of an order only if the order is not fulfilled. You can use the [refund API](/docs/api/carts/refund-a-transaction) to refund an order when the payment status is `paid`. Canceling an order does not automatically refund a payment. You must refund the orders manually.
  *
  * :::
  *
@@ -5141,6 +5158,73 @@ export const getOrderItemsOptions = (options: Options<GetOrderItemsData>) =>
   })
 
 /**
+ * Bulk Update Order Items
+ *
+ * This endpoint updates `extended_attributes` and any [custom data (Flows)](/docs/api/flows/flows-service-introduction) fields on one or more items of a placed order. It ignores other properties. `extended_attributes` is merged, not replaced; keys left out are kept as stored. The request changes the `updated_at` of each item that it updates, including when the item sends only custom data (Flows) fields.
+ * :::note
+ * This request is only accessible to client credentials token users with Seller Admin role. Non client credentials token users cannot access this endpoint. See [Permissions](/docs/authentication/tokens/permissions).
+ * :::
+ *
+ */
+export const bulkUpdateOrderItemsMutation = (
+  options?: Partial<Options<BulkUpdateOrderItemsData>>,
+): UseMutationOptions<
+  BulkUpdateOrderItemsResponse,
+  BulkUpdateOrderItemsError,
+  Options<BulkUpdateOrderItemsData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    BulkUpdateOrderItemsResponse,
+    BulkUpdateOrderItemsError,
+    Options<BulkUpdateOrderItemsData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await bulkUpdateOrderItems({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      })
+      return data
+    },
+  }
+  return mutationOptions
+}
+
+/**
+ * Update an Order Item
+ *
+ * This endpoint updates `extended_attributes` and any [custom data (Flows)](/docs/api/flows/flows-service-introduction) fields on one item of a placed order. It ignores other properties. `extended_attributes` is merged, not replaced; keys left out are kept as stored. The request changes the item's `updated_at`, including when it sends only custom data (Flows) fields.
+ *
+ * :::note
+ * This request is only accessible to client credentials token users with Seller Admin role. Non client credentials token users cannot access this endpoint. See [Permissions](/docs/authentication/tokens/permissions).
+ * :::
+ *
+ */
+export const updateAnOrderItemMutation = (
+  options?: Partial<Options<UpdateAnOrderItemData>>,
+): UseMutationOptions<
+  UpdateAnOrderItemResponse,
+  UpdateAnOrderItemError,
+  Options<UpdateAnOrderItemData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    UpdateAnOrderItemResponse,
+    UpdateAnOrderItemError,
+    Options<UpdateAnOrderItemData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await updateAnOrderItem({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      })
+      return data
+    },
+  }
+  return mutationOptions
+}
+
+/**
  * Anonymize Orders
  *
  * You can anonymize an order when it is fulfilled, canceled, or fully refunded.
@@ -5176,6 +5260,10 @@ export const anonymizeOrdersMutation = (
  * Confirm Order
  *
  * Use this endpoint to confirm an order. Confirming an order finalizes it and makes it ready for processing.
+ *
+ * :::note
+ * A manual order, one whose `meta.is_manual` is `true`, does not accept this operation. It returns `400 Bad Request`.
+ * :::
  *
  */
 export const confirmOrderMutation = (
@@ -5225,6 +5313,9 @@ export const confirmOrderMutation = (
  * Until a payment is made neither `purchase_setup` nor `authorize_setup` affects the payment statuses, and the order remains unpaid. For more information about order and payment statuses for split payments, see [Split payments](/docs/api/payments/payment-gateways-introduction#split-payments).
  *
  * :::
+ * :::note
+ * A manual order, one whose `meta.is_manual` is `true`, does not accept this operation. It returns `400 Bad Request`.
+ * :::
  *
  */
 export const paymentSetupMutation = (
@@ -5259,6 +5350,9 @@ export const paymentSetupMutation = (
  * ### Handling 3D Secure Validations for Stripe Payments
  *
  * For Stripe Payments requiring 3D Secure validation, the transaction response will include the `client_parameters` object, which provides credentials to support validation of these payment requests on the payment provider's side. We recommend using the Stripe's client libraries to manage these 3D Secure validations. Once the validation succeeds, proceed with a confirmation request to sync the validated transaction into Composable Commerce and continue with the payment process.
+ * :::note
+ * A manual order, one whose `meta.is_manual` is `true`, does not accept this operation. It returns `400 Bad Request`.
+ * :::
  *
  */
 export const confirmPaymentMutation = (
@@ -5289,6 +5383,9 @@ export const confirmPaymentMutation = (
  * Capture a Transaction
  *
  * Use this endpoint to capture a previously authorized payment. In this step, you can also pass in a custom reference, such as the payment reference from your chosen gateway.
+ * :::note
+ * A manual order, one whose `meta.is_manual` is `true`, does not accept this operation. It returns `400 Bad Request`.
+ * :::
  */
 export const captureATransactionMutation = (
   options?: Partial<Options<CaptureATransactionData>>,
@@ -5326,6 +5423,9 @@ export const captureATransactionMutation = (
  *
  * If you use manual gateway for partial or full refund, you need to handle the actual refund on your side with your payment provider.
  *
+ * :::
+ * :::note
+ * A manual order, one whose `meta.is_manual` is `true`, does not accept this operation. It returns `400 Bad Request`.
  * :::
  *
  */
@@ -5420,6 +5520,9 @@ export const getATransactionOptions = (options: Options<GetATransactionData>) =>
  *
  * This endpoint works only for Stripe and PayPal and does not work for manual gateway.
  *
+ * :::
+ * :::note
+ * A manual order, one whose `meta.is_manual` is `true`, does not accept this operation. It returns `400 Bad Request`.
  * :::
  *
  */

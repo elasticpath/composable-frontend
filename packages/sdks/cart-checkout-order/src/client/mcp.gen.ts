@@ -20,6 +20,7 @@ import {
   bulkDeleteCustomDiscountsFromCart,
   bulkDeleteTaxItemsFromCart,
   bulkUpdateItemsInCart,
+  bulkUpdateOrderItems,
   cancelATransaction,
   captureATransaction,
   checkoutApi,
@@ -69,6 +70,7 @@ import {
   updateACart,
   updateACartItem,
   updateAnOrder,
+  updateAnOrderItem,
   updateATaxItem,
   updateCartPaymentIntent,
   updateCustomDiscountForCart,
@@ -93,6 +95,8 @@ import {
   zBulkDeleteTaxItemsFromCartPath,
   zBulkUpdateItemsInCartBody,
   zBulkUpdateItemsInCartPath,
+  zBulkUpdateOrderItemsBody,
+  zBulkUpdateOrderItemsPath,
   zCancelATransactionBody,
   zCancelATransactionPath,
   zCaptureATransactionBody,
@@ -174,6 +178,8 @@ import {
   zUpdateACartItemPath,
   zUpdateACartPath,
   zUpdateAnOrderBody,
+  zUpdateAnOrderItemBody,
+  zUpdateAnOrderItemPath,
   zUpdateAnOrderPath,
   zUpdateATaxItemBody,
   zUpdateATaxItemPath,
@@ -3153,6 +3159,16 @@ const getCustomerOrdersInput = z
  * | `updated_at` | `date` | `eq` / `gt` / `ge`/ `le`/ `lt` | `lt(updated_at,YYYY-MM-DD)` |
  * | `external_ref` | `string` | `eq` / `like` | `like(external_ref,16be*)` |
  * | `order_number` | `string` | `eq` / `like` | `like(order_number,123*)` |
+ * | `extended_attributes.<key>` | The key's `field_type` | `eq` | `eq(extended_attributes.color,red)` |
+ * | `items.extended_attributes.<key>` | The key's `field_type` | `eq` | `eq(items.extended_attributes.color,red)` |
+ * ### Product ID
+ * The `product_id` filter is case-sensitive. It finds only the product IDs that have the same case as the value.
+ * ### Extended Attributes
+ * You can filter by an extended attribute only when its definition is `searchable`. See [Changing an Extended Attribute](/docs/api/commerce-extensions/extended-attributes#changing-an-extended-attribute).
+ * - `items.extended_attributes.<key>` returns orders where at least one item has the value.
+ * - A key that is not searchable returns `400 Bad Request`.
+ * - A value that is not of the key's expected `field_type` returns `400 Bad Request`.
+ * - Orders written before the key became searchable are found only after their next write that sends a key at that level.
  * ### Includes
  * You can include related resources with the order response by using the `include` query parameter.
  * | Name | Optional | Type | Description |
@@ -3265,17 +3281,16 @@ const updateAnOrderInput = withSharedSchemaIds(
 /**
  * Update an Order
  *
- * You can only update custom data, `shipping`, `shipping_address`, and status of orders. All other settings in the order object are immutable.
- *
- * This endpoint allows you to:
- *
- * - **Update an order number and external reference**: You can update an existing order that does not have an `order_number` and `external_ref`, modify the `order_number` and `external_ref` values, or remove them by passing an empty value in the `order_number` and `external_ref` fields.
- * - **Cancel an order**: You can cancel an order only if it has not been fulfilled.
- * - **Fulfill an order**: You can fulfill a paid order only.
+ * This endpoint updates the fields below and any [custom data (Flows)](/docs/api/flows/flows-service-introduction) fields. It ignores other properties.
+ * - `order_number` and `external_ref`: update or remove them. Send an empty string to remove.
+ * - [`extended_attributes`](/docs/api/commerce-extensions/extended-attributes): see the request body for the rules.
+ * - `shipping_address`
+ * - `status`: set to `cancelled` to cancel an order that is not fulfilled yet. Other values follow from the payment and shipping status.
+ * - `shipping`: set to `fulfilled` to fulfill a paid order.
  *
  * :::caution
  *
- * You can update `shipping`, `shipping_address`, and status of an order only if the order is not fulfilled. You can use the refund API to refund an order only if the payment status is `paid`. Canceling an order does not automatically refund a payment. You must refund the orders manually.
+ * You can update `shipping`, `shipping_address`, and status of an order only if the order is not fulfilled. You can use the [refund API](/docs/api/carts/refund-a-transaction) to refund an order when the payment status is `paid`. Canceling an order does not automatically refund a payment. You must refund the orders manually.
  *
  * :::
  *
@@ -3380,6 +3395,117 @@ export const getOrderItemsTool = (options?: ToolOptions) => {
   }
 }
 
+const bulkUpdateOrderItemsInput = withSharedSchemaIds(
+  "cart_checkout_order",
+  z
+    .object({
+      path: zBulkUpdateOrderItemsPath.strict(),
+      body: loose(zBulkUpdateOrderItemsBody),
+    })
+    .strict(),
+)
+
+/**
+ * Bulk Update Order Items
+ *
+ * This endpoint updates `extended_attributes` and any [custom data (Flows)](/docs/api/flows/flows-service-introduction) fields on one or more items of a placed order. It ignores other properties. `extended_attributes` is merged, not replaced; keys left out are kept as stored. The request changes the `updated_at` of each item that it updates, including when the item sends only custom data (Flows) fields.
+ * :::note
+ * This request is only accessible to client credentials token users with Seller Admin role. Non client credentials token users cannot access this endpoint. See [Permissions](/docs/authentication/tokens/permissions).
+ * :::
+ *
+ */
+export const bulkUpdateOrderItemsTool = (options?: ToolOptions) => {
+  const handler: ToolCallback<typeof bulkUpdateOrderItemsInput> = (args, ctx) =>
+    toToolResult(
+      bulkUpdateOrderItems({
+        ...args,
+        client: options?.client,
+        signal: ctx.mcpReq.signal,
+        throwOnError: false,
+      }),
+    )
+  return {
+    name: "cart_checkout_order_bulk_update_order_items" as const,
+    config: {
+      title: "Bulk Update Order Items",
+      description:
+        "Bulk Update Order Items. This endpoint updates `extended_attributes` and any [custom data (Flows)](/docs/api/flows/flows-service-introduction) fields on one or more items of a placed order. It ignores other properties. `extended_attributes` is merged, not replaced; keys left out are kept as stored. The request changes the `updated_at` of each item that it updates, including when the item sends only custom data (Flows) fields. :::note This request is only accessible to client credentials token users with Seller Admin role. Non client credentials token users cannot access this endpoint. See [Permissions](/docs/authentication/tokens/permissions). :::",
+      inputSchema: bulkUpdateOrderItemsInput,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+      _meta: {
+        "com.elasticpath/operation": {
+          id: "cart_checkout_order.bulkUpdateOrderItems",
+          method: "PUT",
+          path: "/v2/orders/{orderID}/items",
+          risk: "update" as const,
+        },
+      },
+    },
+    handler,
+  }
+}
+
+const updateAnOrderItemInput = withSharedSchemaIds(
+  "cart_checkout_order",
+  z
+    .object({
+      path: zUpdateAnOrderItemPath.strict(),
+      body: loose(zUpdateAnOrderItemBody),
+    })
+    .strict(),
+)
+
+/**
+ * Update an Order Item
+ *
+ * This endpoint updates `extended_attributes` and any [custom data (Flows)](/docs/api/flows/flows-service-introduction) fields on one item of a placed order. It ignores other properties. `extended_attributes` is merged, not replaced; keys left out are kept as stored. The request changes the item's `updated_at`, including when it sends only custom data (Flows) fields.
+ *
+ * :::note
+ * This request is only accessible to client credentials token users with Seller Admin role. Non client credentials token users cannot access this endpoint. See [Permissions](/docs/authentication/tokens/permissions).
+ * :::
+ *
+ */
+export const updateAnOrderItemTool = (options?: ToolOptions) => {
+  const handler: ToolCallback<typeof updateAnOrderItemInput> = (args, ctx) =>
+    toToolResult(
+      updateAnOrderItem({
+        ...args,
+        client: options?.client,
+        signal: ctx.mcpReq.signal,
+        throwOnError: false,
+      }),
+    )
+  return {
+    name: "cart_checkout_order_update_an_order_item" as const,
+    config: {
+      title: "Update an Order Item",
+      description:
+        "Update an Order Item. This endpoint updates `extended_attributes` and any [custom data (Flows)](/docs/api/flows/flows-service-introduction) fields on one item of a placed order. It ignores other properties. `extended_attributes` is merged, not replaced; keys left out are kept as stored. The request changes the item's `updated_at`, including when it sends only custom data (Flows) fields.",
+      inputSchema: updateAnOrderItemInput,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+      _meta: {
+        "com.elasticpath/operation": {
+          id: "cart_checkout_order.updateAnOrderItem",
+          method: "PUT",
+          path: "/v2/orders/{orderID}/items/{itemID}",
+          risk: "update" as const,
+        },
+      },
+    },
+    handler,
+  }
+}
+
 const anonymizeOrdersInput = withSharedSchemaIds(
   "cart_checkout_order",
   z
@@ -3443,6 +3569,10 @@ const confirmOrderInput = z
  * Confirm Order
  *
  * Use this endpoint to confirm an order. Confirming an order finalizes it and makes it ready for processing.
+ *
+ * :::note
+ * A manual order, one whose `meta.is_manual` is `true`, does not accept this operation. It returns `400 Bad Request`.
+ * :::
  *
  */
 export const confirmOrderTool = (options?: ToolOptions) => {
@@ -3514,6 +3644,9 @@ const paymentSetupInput = withSharedSchemaIds(
  * Until a payment is made neither `purchase_setup` nor `authorize_setup` affects the payment statuses, and the order remains unpaid. For more information about order and payment statuses for split payments, see [Split payments](/docs/api/payments/payment-gateways-introduction#split-payments).
  *
  * :::
+ * :::note
+ * A manual order, one whose `meta.is_manual` is `true`, does not accept this operation. It returns `400 Bad Request`.
+ * :::
  *
  */
 export const paymentSetupTool = (options?: ToolOptions) => {
@@ -3570,6 +3703,9 @@ const confirmPaymentInput = withSharedSchemaIds(
  * ### Handling 3D Secure Validations for Stripe Payments
  *
  * For Stripe Payments requiring 3D Secure validation, the transaction response will include the `client_parameters` object, which provides credentials to support validation of these payment requests on the payment provider's side. We recommend using the Stripe's client libraries to manage these 3D Secure validations. Once the validation succeeds, proceed with a confirmation request to sync the validated transaction into Composable Commerce and continue with the payment process.
+ * :::note
+ * A manual order, one whose `meta.is_manual` is `true`, does not accept this operation. It returns `400 Bad Request`.
+ * :::
  *
  */
 export const confirmPaymentTool = (options?: ToolOptions) => {
@@ -3622,6 +3758,9 @@ const captureATransactionInput = withSharedSchemaIds(
  * Capture a Transaction
  *
  * Use this endpoint to capture a previously authorized payment. In this step, you can also pass in a custom reference, such as the payment reference from your chosen gateway.
+ * :::note
+ * A manual order, one whose `meta.is_manual` is `true`, does not accept this operation. It returns `400 Bad Request`.
+ * :::
  */
 export const captureATransactionTool = (options?: ToolOptions) => {
   const handler: ToolCallback<typeof captureATransactionInput> = (args, ctx) =>
@@ -3681,6 +3820,9 @@ const refundATransactionInput = withSharedSchemaIds(
  *
  * If you use manual gateway for partial or full refund, you need to handle the actual refund on your side with your payment provider.
  *
+ * :::
+ * :::note
+ * A manual order, one whose `meta.is_manual` is `true`, does not accept this operation. It returns `400 Bad Request`.
  * :::
  *
  */
@@ -3833,6 +3975,9 @@ const cancelATransactionInput = withSharedSchemaIds(
  *
  * This endpoint works only for Stripe and PayPal and does not work for manual gateway.
  *
+ * :::
+ * :::note
+ * A manual order, one whose `meta.is_manual` is `true`, does not accept this operation. It returns `400 Bad Request`.
  * :::
  *
  */
@@ -4645,6 +4790,8 @@ export const tools = (options?: ToolOptions): Array<Tool> => [
   getAnOrderTool(options),
   updateAnOrderTool(options),
   getOrderItemsTool(options),
+  bulkUpdateOrderItemsTool(options),
+  updateAnOrderItemTool(options),
   anonymizeOrdersTool(options),
   confirmOrderTool(options),
   paymentSetupTool(options),

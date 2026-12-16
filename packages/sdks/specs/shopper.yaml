@@ -12987,6 +12987,34 @@ paths:
         | `order_number` | `string` | `eq` / `like` | `like(order_number,123*)`
         |
 
+        | `extended_attributes.<key>` | The key's `field_type` | `eq` |
+        `eq(extended_attributes.color,red)` |
+
+        | `items.extended_attributes.<key>` | The key's `field_type` | `eq` |
+        `eq(items.extended_attributes.color,red)` |
+
+        ### Product ID
+
+        The `product_id` filter is case-sensitive. It finds only the product IDs
+        that have the same case as the value.
+
+        ### Extended Attributes
+
+        You can filter by an extended attribute only when its definition is
+        `searchable`. See [Changing an Extended
+        Attribute](/docs/api/commerce-extensions/extended-attributes#changing-an-extended-attribute).
+
+        - `items.extended_attributes.<key>` returns orders where at least one
+        item has the value.
+
+        - A key that is not searchable returns `400 Bad Request`.
+
+        - A value that is not of the key's expected `field_type` returns `400
+        Bad Request`.
+
+        - Orders written before the key became searchable are found only after
+        their next write that sends a key at that level.
+
         ### Includes
 
         You can include related resources with the order response by using the
@@ -13045,6 +13073,24 @@ paths:
             minimum: 0
             maximum: 10000
             default: 0
+        - name: page[total_method]
+          in: query
+          description: >-
+            The method used to calculate the total count. `exact` counts every
+            match, `lower_bound` limits expensive count operations, and
+            `observed` uses a lightweight +1 fetch strategy that only indicates
+            whether a next page exists. Any other value returns a `400`. See
+            [Pagination](/guides/Getting-Started/pagination) for more details.
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: string
+            enum:
+              - exact
+              - lower_bound
+              - observed
+            default: exact
         - name: filter
           in: query
           description: >-
@@ -13156,19 +13202,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Response.ErrorResponse'
-                examples:
-                  default:
-                    summary: Order not found
-                    value: |
-                      {
-                        "errors": [
-                          {
-                            "detail": "Order not found",
-                            "status": "404",
-                            "title": "Not Found"
-                          }
-                        ]
-                      }
+              examples:
+                default:
+                  summary: Order not found
+                  value:
+                    errors:
+                      - detail: The order does not exist
+                        status: 404
+                        title: Not Found
       deprecated: false
       security:
         - bearerAuth: []
@@ -13177,29 +13218,33 @@ paths:
         - Orders
       summary: Update an Order
       description: >
-        You can only update custom data, `shipping`, `shipping_address`, and
-        status of orders. All other settings in the order object are immutable.
+        This endpoint updates the fields below and any [custom data
+        (Flows)](/docs/api/flows/flows-service-introduction) fields. It ignores
+        other properties.
 
-         This endpoint allows you to:
+        - `order_number` and `external_ref`: update or remove them. Send an
+        empty string to remove.
 
-        - **Update an order number and external reference**: You can update an
-        existing order that does not have an `order_number` and `external_ref`,
-        modify the `order_number` and `external_ref` values, or remove them by
-        passing an empty value in the `order_number` and `external_ref` fields.
+        -
+        [`extended_attributes`](/docs/api/commerce-extensions/extended-attributes):
+        see the request body for the rules.
 
-        - **Cancel an order**: You can cancel an order only if it has not been
-        fulfilled.
+        - `shipping_address`
 
-        - **Fulfill an order**: You can fulfill a paid order only.
+        - `status`: set to `cancelled` to cancel an order that is not fulfilled
+        yet. Other values follow from the payment and shipping status.
+
+        - `shipping`: set to `fulfilled` to fulfill a paid order.
 
 
         :::caution
 
 
         You can update `shipping`, `shipping_address`, and status of an order
-        only if the order is not fulfilled. You can use the refund API to refund
-        an order only if the payment status is `paid`. Canceling an order does
-        not automatically refund a payment. You must refund the orders manually.
+        only if the order is not fulfilled. You can use the [refund
+        API](/docs/api/carts/refund-a-transaction) to refund an order when the
+        payment status is `paid`. Canceling an order does not automatically
+        refund a payment. You must refund the orders manually.
 
 
         :::
@@ -13248,6 +13293,15 @@ paths:
                   data:
                     type: order
                     shipping: fulfilled
+              Add, change and remove extended attributes:
+                value:
+                  data:
+                    type: order
+                    extended_attributes:
+                      supplier_code: SUP-001
+                      is_gift: true
+                      priority: 2
+                      weight_g: null
         required: false
       responses:
         '200':
@@ -13262,38 +13316,100 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Response.ErrorResponse'
-                examples:
-                  default:
-                    summary: Bad Request
-                    value: |
-                      {
-                        "errors": [
-                          {
-                            "detail": "Request could not be processed",
-                            "status": "400",
-                            "title": "Bad Request"
-                          }
-                        ]
-                      }
+              examples:
+                default:
+                  summary: Bad Request
+                  value:
+                    errors:
+                      - detail: Request could not be processed
+                        status: 400
+                        title: Bad Request
+                Extended attribute values break their definitions:
+                  summary: One error per failed rule
+                  value:
+                    errors:
+                      - detail: >-
+                          Invalid value for field 'gift_note'. Expected
+                          max_length to be no greater than 6.
+                        status: 400
+                        title: Bad Request
+                      - detail: >-
+                          Invalid value for field 'gift_note'. Expected string
+                          to match regex: '^[a-z]+$'.
+                        status: 400
+                        title: Bad Request
+                Too many extended attribute keys in the request:
+                  summary: The request sends more extended attribute keys than allowed
+                  value:
+                    errors:
+                      - detail: Must validate at least one schema (anyOf)
+                        source: (root)
+                        status: 400
+                        title: number_any_of
+                      - detail: Must have at most 1000 properties
+                        source: data.extended_attributes
+                        status: 400
+                        title: array_max_properties
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response.ErrorResponse'
+              examples:
+                default:
+                  summary: Order not found
+                  value:
+                    errors:
+                      - detail: The order does not exist
+                        status: 404
+                        title: Not Found
         '422':
           description: Unprocessable Entity
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Response.ErrorResponse'
-                examples:
-                  default:
-                    summary: Validation error
-                    value: |
-                      {
-                        "errors": [
-                          {
-                            "detail": "Order cannot be updated in its current state",
-                            "status": "422",
-                            "title": "Unprocessable Entity"
-                          }
-                        ]
-                      }
+              examples:
+                cancelFulfilledOrder:
+                  summary: Cancelling an order that has been fulfilled
+                  value:
+                    errors:
+                      - detail: Cannot cancel fulfilled order
+                        status: 422
+                        title: Cannot cancel order
+        '500':
+          description: >-
+            Internal Server Error. The order is not saved. If the request ships
+            or cancels the order, those changes may already be made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response.ErrorResponse'
+              examples:
+                default:
+                  summary: Unexpected server error
+                  value:
+                    errors:
+                      - detail: ''
+                        status: 500
+                        title: Internal Server Error
+        '503':
+          description: Service Unavailable. Nothing is written. Try again later.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response.ErrorResponse'
+              examples:
+                default:
+                  summary: Extended attributes cannot be validated
+                  value:
+                    errors:
+                      - detail: >-
+                          Extended attributes cannot be validated right now. Try
+                          again later.
+                        status: 503
+                        title: Service Unavailable
       deprecated: false
       security:
         - bearerAuth: []
@@ -13355,8 +13471,374 @@ paths:
       deprecated: false
       security:
         - bearerAuth: []
+    put:
+      tags:
+        - Orders
+      summary: Bulk Update Order Items
+      description: >
+        This endpoint updates `extended_attributes` and any [custom data
+        (Flows)](/docs/api/flows/flows-service-introduction) fields on one or
+        more items of a placed order. It ignores other properties.
+        `extended_attributes` is merged, not replaced; keys left out are kept as
+        stored. The request changes the `updated_at` of each item that it
+        updates, including when the item sends only custom data (Flows) fields.
+
+        :::note
+
+        This request is only accessible to client credentials token users with
+        Seller Admin role. Non client credentials token users cannot access this
+        endpoint. See [Permissions](/docs/authentication/tokens/permissions).
+
+        :::
+      operationId: bulkUpdateOrderItems
+      parameters:
+        - name: orderID
+          in: path
+          description: The unique identifier of the order.
+          required: true
+          style: simple
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        description: ''
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/UpdateOrderItemsRequest'
+            examples:
+              Add, change and remove extended attributes on several items:
+                value:
+                  data:
+                    - id: 68bf8510-bebf-47b1-96ba-8a9930c7d928
+                      type: order_item
+                      extended_attributes:
+                        supplier_code: SUP-001
+                        weight_g: null
+                    - id: 4e9c6098-9701-4839-a69c-54d8256d9012
+                      type: order_item
+                      extended_attributes:
+                        gift_wrap: true
+                  options:
+                    update_all_or_nothing: false
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateOrderItemsResponse'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response.ErrorResponse'
+              examples:
+                Extended attribute values break their definitions:
+                  summary: One error per failed rule, each naming its item
+                  value:
+                    errors:
+                      - detail: >-
+                          Invalid value for field 'color'. Expected max_length
+                          to be no greater than 3.
+                        status: 400
+                        title: Bad Request
+                        meta:
+                          id: '{{itemID}}'
+                          ids:
+                            - '{{itemID}}'
+                      - detail: >-
+                          Invalid value for field 'color'. Expected string to
+                          match regex: '^[a-z]+$'.
+                        status: 400
+                        title: Bad Request
+                        meta:
+                          id: '{{itemID}}'
+                          ids:
+                            - '{{itemID}}'
+                Too many extended attribute keys in the request:
+                  summary: The request sends more extended attribute keys than allowed
+                  value:
+                    errors:
+                      - detail: Must have at most 100 properties
+                        source: data.0.extended_attributes
+                        status: 400
+                        title: array_max_properties
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response.ErrorResponse'
+              examples:
+                default:
+                  summary: Order item not found
+                  value:
+                    errors:
+                      - detail: The order item does not exist
+                        status: 404
+                        title: Not Found
+                        meta:
+                          id: '{{itemID}}'
+                          ids:
+                            - '{{itemID}}'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response.ErrorResponse'
+              examples:
+                default:
+                  summary: The order was updated by another request
+                  value:
+                    errors:
+                      - detail: This order was updated by another request.
+                        status: 409
+                        title: Cannot update order item
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response.ErrorResponse'
+              examples:
+                Per-item limit exceeded after merge:
+                  summary: >-
+                    The item stores more extended attribute keys than allowed
+                    after the merge
+                  value:
+                    errors:
+                      - detail: >-
+                          Cannot exceed extended attributes limit of (10) at the
+                          order item level
+                        status: 422
+                        title: Unprocessable Entity
+                        meta:
+                          id: '{{itemID}}'
+                          ids:
+                            - '{{itemID}}'
+        '500':
+          description: Internal Server Error. Nothing is written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response.ErrorResponse'
+              examples:
+                default:
+                  summary: Unexpected server error
+                  value:
+                    errors:
+                      - detail: ''
+                        status: 500
+                        title: Internal Server Error
+        '503':
+          description: Service Unavailable. Nothing is written. Try again later.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response.ErrorResponse'
+              examples:
+                default:
+                  summary: Extended attributes cannot be validated
+                  value:
+                    errors:
+                      - detail: >-
+                          Extended attributes cannot be validated right now. Try
+                          again later.
+                        status: 503
+                        title: Service Unavailable
+      deprecated: false
+      security:
+        - bearerAuth: []
     parameters: []
   /v2/orders/{orderID}/items/{itemID}:
+    put:
+      tags:
+        - Orders
+      summary: Update an Order Item
+      description: >
+        This endpoint updates `extended_attributes` and any [custom data
+        (Flows)](/docs/api/flows/flows-service-introduction) fields on one item
+        of a placed order. It ignores other properties. `extended_attributes` is
+        merged, not replaced; keys left out are kept as stored. The request
+        changes the item's `updated_at`, including when it sends only custom
+        data (Flows) fields.
+
+
+        :::note
+
+        This request is only accessible to client credentials token users with
+        Seller Admin role. Non client credentials token users cannot access this
+        endpoint. See [Permissions](/docs/authentication/tokens/permissions).
+
+        :::
+      operationId: updateAnOrderItem
+      parameters:
+        - name: orderID
+          in: path
+          description: The unique identifier of the order.
+          required: true
+          style: simple
+          schema:
+            type: string
+        - name: itemID
+          in: path
+          description: The unique identifier of the order item.
+          required: true
+          style: simple
+          schema:
+            type: string
+      requestBody:
+        description: ''
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/UpdateOrderItemRequest'
+            examples:
+              Add, change and remove extended attributes:
+                value:
+                  data:
+                    type: order_item
+                    extended_attributes:
+                      supplier_code: SUP-001
+                      weight_g: null
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderItemEntityResponse'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response.ErrorResponse'
+              examples:
+                Extended attribute values break their definitions:
+                  summary: One error per failed rule
+                  value:
+                    errors:
+                      - detail: >-
+                          Invalid value for field 'color'. Expected max_length
+                          to be no greater than 3.
+                        status: 400
+                        title: Bad Request
+                        meta:
+                          id: '{{itemID}}'
+                          ids:
+                            - '{{itemID}}'
+                      - detail: >-
+                          Invalid value for field 'color'. Expected string to
+                          match regex: '^[a-z]+$'.
+                        status: 400
+                        title: Bad Request
+                        meta:
+                          id: '{{itemID}}'
+                          ids:
+                            - '{{itemID}}'
+                Too many extended attribute keys in the request:
+                  summary: The request sends more extended attribute keys than allowed
+                  value:
+                    errors:
+                      - detail: Must have at most 100 properties
+                        source: data.extended_attributes
+                        status: 400
+                        title: array_max_properties
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response.ErrorResponse'
+              examples:
+                default:
+                  summary: Order item not found
+                  value:
+                    errors:
+                      - detail: The order item does not exist
+                        status: 404
+                        title: Not Found
+                        meta:
+                          id: '{{itemID}}'
+                          ids:
+                            - '{{itemID}}'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response.ErrorResponse'
+              examples:
+                default:
+                  summary: The order was updated by another request
+                  value:
+                    errors:
+                      - detail: This order was updated by another request.
+                        status: 409
+                        title: Cannot update order item
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response.ErrorResponse'
+              examples:
+                Per-item limit exceeded after merge:
+                  summary: >-
+                    The item stores more extended attribute keys than allowed
+                    after the merge
+                  value:
+                    errors:
+                      - detail: >-
+                          Cannot exceed extended attributes limit of (10) at the
+                          order item level
+                        status: 422
+                        title: Unprocessable Entity
+                        meta:
+                          id: '{{itemID}}'
+                          ids:
+                            - '{{itemID}}'
+        '500':
+          description: Internal Server Error. Nothing is written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response.ErrorResponse'
+              examples:
+                default:
+                  summary: Unexpected server error
+                  value:
+                    errors:
+                      - detail: ''
+                        status: 500
+                        title: Internal Server Error
+        '503':
+          description: Service Unavailable. Nothing is written. Try again later.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response.ErrorResponse'
+              examples:
+                default:
+                  summary: Extended attributes cannot be validated
+                  value:
+                    errors:
+                      - detail: >-
+                          Extended attributes cannot be validated right now. Try
+                          again later.
+                        status: 503
+                        title: Service Unavailable
+      deprecated: false
+      security:
+        - bearerAuth: []
     parameters: []
   /v2/orders/anonymize:
     post:
@@ -13441,6 +13923,14 @@ paths:
       description: >
         Use this endpoint to confirm an order. Confirming an order finalizes it
         and makes it ready for processing.
+
+
+        :::note
+
+        A manual order, one whose `meta.is_manual` is `true`, does not accept
+        this operation. It returns `400 Bad Request`.
+
+        :::
       operationId: confirmOrder
       parameters:
         - name: orderID
@@ -13588,6 +14078,13 @@ paths:
 
 
         :::
+
+        :::note
+
+        A manual order, one whose `meta.is_manual` is `true`, does not accept
+        this operation. It returns `400 Bad Request`.
+
+        :::
       operationId: paymentSetup
       parameters:
         - name: orderID
@@ -13667,6 +14164,13 @@ paths:
         succeeds, proceed with a confirmation request to sync the validated
         transaction into Composable Commerce and continue with the payment
         process.
+
+        :::note
+
+        A manual order, one whose `meta.is_manual` is `true`, does not accept
+        this operation. It returns `400 Bad Request`.
+
+        :::
       operationId: confirmPayment
       parameters:
         - name: orderID
@@ -13725,6 +14229,13 @@ paths:
         Use this endpoint to capture a previously authorized payment. In this
         step, you can also pass in a custom reference, such as the payment
         reference from your chosen gateway.
+
+        :::note
+
+        A manual order, one whose `meta.is_manual` is `true`, does not accept
+        this operation. It returns `400 Bad Request`.
+
+        :::
       operationId: captureATransaction
       parameters:
         - name: orderID
@@ -13803,6 +14314,13 @@ paths:
         If you use manual gateway for partial or full refund, you need to handle
         the actual refund on your side with your payment provider.
 
+
+        :::
+
+        :::note
+
+        A manual order, one whose `meta.is_manual` is `true`, does not accept
+        this operation. It returns `400 Bad Request`.
 
         :::
       operationId: refundATransaction
@@ -13970,6 +14488,13 @@ paths:
         This endpoint works only for Stripe and PayPal and does not work for
         manual gateway.
 
+
+        :::
+
+        :::note
+
+        A manual order, one whose `meta.is_manual` is `true`, does not accept
+        this operation. It returns `400 Bad Request`.
 
         :::
       operationId: cancelATransaction
@@ -22366,6 +22891,9 @@ components:
             code:
               type: string
               description: The code associated with the error.
+            attribute:
+              type: string
+              description: The filter attribute that caused the error.
             order_id:
               type: string
               description: The order id associated with the error.
@@ -23274,12 +23802,14 @@ components:
       type: object
       properties:
         update_all_or_nothing:
-          description: >-
-            When set to`true`, if an error occurs for any item, no items are
-            updated in the cart. When set to `false`, valid items are updated in
-            the cart and the items with errors are reported in the response.
-            Default is `true`.
+          description: >
+            When `true` (the default), an error on any item fails the request
+            and no item is updated.
+
+            When `false`, the valid items are updated and each failed item is
+            reported in `errors`.
           type: boolean
+          default: true
           examples:
             - false
     BulkUpdateCartsItems:
@@ -24667,6 +25197,23 @@ components:
           $ref: '#/components/schemas/FormattedPriceData'
         value:
           $ref: '#/components/schemas/FormattedPriceData'
+    ExtendedAttributes:
+      title: ExtendedAttributes
+      type: object
+      additionalProperties:
+        description: >-
+          A string (1 to 512 characters), a number or a boolean. It is returned
+          in its native JSON type.
+        type:
+          - string
+          - number
+          - boolean
+        minLength: 1
+        maxLength: 512
+      examples:
+        - supplier_code: SUP-001
+        - weight_g: 250
+        - is_gift: true
     OrderItemResponse:
       title: OrderItemResponse
       type: object
@@ -24818,6 +25365,16 @@ components:
                     - type: array
                       items:
                         $ref: '#/components/schemas/RelationshipItem'
+            custom_discounts:
+              description: Related custom discounts applied to this item.
+              type: object
+              properties:
+                data:
+                  oneOf:
+                    - type: 'null'
+                    - type: array
+                      items:
+                        $ref: '#/components/schemas/RelationshipItem'
             promotions:
               description: Related promotions.
               type: object
@@ -24906,6 +25463,21 @@ components:
           description: Custom attributes attached to the order item.
           readOnly: true
           $ref: '#/components/schemas/CustomAttributes'
+        extended_attributes:
+          description: >
+            The item's extended attributes. Each key is the `slug` of an
+            [extended attribute
+            definition](/docs/api/commerce-extensions/extended-attributes) for
+            `order_item`. Values are returned in their native JSON type.
+
+
+            It can include keys the store no longer defines. An update keeps
+            their values unless it sets the key to `null`.
+
+
+            To filter orders by a key, see
+            [Filtering](/docs/api/carts/get-customer-orders#extended-attributes).
+          $ref: '#/components/schemas/ExtendedAttributes'
         shipping_group_id:
           description: The shipping group ID for the order item
           type: string
@@ -25248,11 +25820,18 @@ components:
             shipping_discount:
               $ref: '#/components/schemas/DiscountFormattedPriceData'
         is_manual:
-          description: Specifies if the order was created manually.
+          description: >-
+            `true` for a manual order, one whose state is owned by a system
+            outside Elastic Path. A manual order publishes no events, accepts no
+            transactions, cannot be updated through `PUT /v2/orders/{orderID}`
+            and cannot be anonymized.
           type: boolean
     Contact:
       title: Contact
       type: object
+      required:
+        - name
+        - email
       properties:
         email:
           description: The email address of the contact.
@@ -25354,6 +25933,19 @@ components:
           type: boolean
           examples:
             - false
+        origin:
+          description: >-
+            Where the order originated. `platform` is a sale made through
+            Elastic Path. `external` is an order that originated in another
+            system and was recorded in Elastic Path. Orders created through
+            checkout are `platform`. It cannot be changed through `PUT
+            /v2/orders/{orderID}`.
+          type: string
+          enum:
+            - platform
+            - external
+          examples:
+            - platform
         payment_intent_id:
           description: >-
             Stripe Payment Intent ID.  Please see Stripe's Payment Intent
@@ -25364,6 +25956,21 @@ components:
             - pi_3MtwBwLkdIwHu7ix28a3tqPa
         custom_attributes:
           $ref: '#/components/schemas/CustomAttributes'
+        extended_attributes:
+          description: >
+            The order's extended attributes. Each key is the `slug` of an
+            [extended attribute
+            definition](/docs/api/commerce-extensions/extended-attributes) for
+            `order`. Values are returned in their native JSON type.
+
+
+            It can include keys the store no longer defines. An update keeps
+            their values unless it sets the key to `null`.
+
+
+            To filter orders by a key, see
+            [Filtering](/docs/api/carts/get-customer-orders#extended-attributes).
+          $ref: '#/components/schemas/ExtendedAttributes'
         links:
           type: object
         meta:
@@ -25431,13 +26038,29 @@ components:
           description: Array of error objects, if any errors occurred.
           items:
             $ref: '#/components/schemas/Response.ErrorItem'
+    Response.PaginationResults.Orders:
+      type: object
+      properties:
+        total:
+          description: The total page count.
+          type: integer
+        total_method:
+          description: >-
+            The method used to calculate the total. See
+            [Pagination](/guides/Getting-Started/pagination#total-method-calculation)
+            for more details.
+          type: string
+          enum:
+            - exact
+            - lower_bound
+            - observed
     Response.Meta.Orders:
       type: object
       properties:
         page:
           $ref: '#/components/schemas/Response.PaginationPage'
         results:
-          $ref: '#/components/schemas/Response.PaginationResults'
+          $ref: '#/components/schemas/Response.PaginationResults.Orders'
     OrderCollectionResponse:
       type: object
       properties:
@@ -25581,6 +26204,77 @@ components:
           type: string
           examples:
             - fulfilled
+    ExtendedAttributesUpdate:
+      title: ExtendedAttributesUpdate
+      type: object
+      additionalProperties:
+        description: >-
+          A string (1 to 512 characters), a number or a boolean. It is stored in
+          its native JSON type. Set a key to `null` to remove it. This also
+          removes a stored key that the store no longer defines.
+        type:
+          - string
+          - number
+          - boolean
+          - 'null'
+        minLength: 1
+        maxLength: 512
+      examples:
+        - supplier_code: SUP-001
+          weight_g: null
+          is_gift: false
+    ExtendedAttributesUpdateOrder:
+      title: ExtendedAttributesUpdateOrder
+      description: >
+        The keys to add, change or remove on the order. Each key is the `slug`
+        of an [extended attribute
+        definition](/docs/api/commerce-extensions/extended-attributes) for
+        `order`. The request merges into the stored keys:
+
+
+        - A key with a value is added or changed.
+
+        - A key set to `null` is removed.
+
+        - A stored key that you leave out does not change.
+
+
+        Limits and checks:
+
+
+        - Only keys the store defines are stored. A value for any other key is
+        ignored.
+
+        - An order can store up to 100 keys after the merge. More returns `422
+        Unprocessable Entity`.
+
+        - Each value must satisfy its definition. A failed check returns `400
+        Bad Request`.
+
+        - A key whose definition sets `allow_null_values` to `false` must have a
+        value after the merge. This is checked only when the request sends at
+        least one order key.
+
+
+        Storing personal information in `extended_attributes` is not
+        recommended.
+      allOf:
+        - $ref: '#/components/schemas/ExtendedAttributesUpdate'
+      maxProperties: 1000
+    OrdersExtendedAttributesData:
+      title: OrdersExtendedAttributesData
+      type: object
+      required:
+        - type
+        - extended_attributes
+      properties:
+        type:
+          description: The type of the resource. You must use `order`.
+          type: string
+          examples:
+            - order
+        extended_attributes:
+          $ref: '#/components/schemas/ExtendedAttributesUpdateOrder'
     OrdersUpdateRequest:
       title: OrdersUpdateRequest
       type: object
@@ -25598,10 +26292,13 @@ components:
               type: string
               examples:
                 - external_order_123
-          oneOf:
+            extended_attributes:
+              $ref: '#/components/schemas/ExtendedAttributesUpdateOrder'
+          anyOf:
             - $ref: '#/components/schemas/OrdersAddressData'
             - $ref: '#/components/schemas/OrdersCancelData'
             - $ref: '#/components/schemas/OrdersFulfilledData'
+            - $ref: '#/components/schemas/OrdersExtendedAttributesData'
     OrderItemCollectionResponse:
       type: object
       properties:
@@ -25630,6 +26327,117 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/CondensedPromotionResponse'
+    ExtendedAttributesUpdateItem:
+      title: ExtendedAttributesUpdateItem
+      description: >
+        The keys to add, change or remove on the item. Each key is the `slug` of
+        an [extended attribute
+        definition](/docs/api/commerce-extensions/extended-attributes) for
+        `order_item`. The request merges into the stored keys:
+
+
+        - A key with a value is added or changed.
+
+        - A key set to `null` is removed.
+
+        - A stored key that you leave out does not change.
+
+
+        Limits and checks:
+
+
+        - Only keys the store defines are stored. A value for any other key is
+        ignored.
+
+        - An item can store up to 10 keys after the merge. More returns `422
+        Unprocessable Entity`.
+
+        - Each value must satisfy its definition. A failed check returns `400
+        Bad Request`.
+
+        - A key whose definition sets `allow_null_values` to `false` must have a
+        value after the merge. The service checks this only for an item that
+        sends at least one key in `extended_attributes`.
+
+
+        Storing personal information in `extended_attributes` is not
+        recommended.
+      allOf:
+        - $ref: '#/components/schemas/ExtendedAttributesUpdate'
+      maxProperties: 100
+    UpdateOrderItemsRequest:
+      title: Update Order Items Request
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: object
+            required:
+              - id
+            properties:
+              type:
+                description: The type of the resource. You must use `order_item`.
+                type: string
+                const: order_item
+              id:
+                description: The unique identifier of the order item.
+                type: string
+                format: uuid
+                examples:
+                  - 55cda543-f9d7-42a4-b40a-665f2e4ff7c5
+              extended_attributes:
+                $ref: '#/components/schemas/ExtendedAttributesUpdateItem'
+        options:
+          description: >-
+            When extended attributes cannot be validated (`500` or `503`), no
+            item is updated, even when `update_all_or_nothing` is `false`.
+          $ref: '#/components/schemas/UpdateAllOrNothingOptionsObject'
+    UpdateOrderItemsResponse:
+      title: UpdateOrderItemsResponse
+      type: object
+      properties:
+        data:
+          type: array
+          description: >-
+            Every item currently on the order, reflecting any successful
+            updates.
+          items:
+            $ref: '#/components/schemas/OrderItemResponse'
+        errors:
+          type: array
+          description: >
+            A per-item error for each item in the request that could not be
+            applied. Present when options.update_all_or_nothing is false and at
+            least one item failed, or when the whole batch was rejected because
+            options.update_all_or_nothing is true and any item failed.
+          items:
+            $ref: '#/components/schemas/Response.ErrorItem'
+    UpdateOrderItemRequest:
+      title: Update Order Item Request
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: object
+          properties:
+            type:
+              description: The type of the resource. You must use `order_item`.
+              type: string
+              const: order_item
+            extended_attributes:
+              $ref: '#/components/schemas/ExtendedAttributesUpdateItem'
+    OrderItemEntityResponse:
+      title: OrderItemEntityResponse
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/OrderItemResponse'
     OrdersAnonymizeData:
       title: OrdersAnonymizeData
       type: object
