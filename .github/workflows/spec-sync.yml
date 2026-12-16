@@ -2,7 +2,8 @@
 #
 # Once a day it downloads each canonical spec from developer.elasticpath.com, and for every
 # one that differs from ours it refreshes the working spec, regenerates the affected clients,
-# writes a changeset and opens a draft pull request. A human merges; merging publishes to npm.
+# writes a changeset and opens a draft pull request. A human merges it, which adds the packages
+# to the next release pull request. Merging that one publishes to npm.
 #
 # Nothing outside this repository is involved: the specs are public files.
 name: Spec sync
@@ -147,10 +148,12 @@ jobs:
         run: pnpm build:packages
 
       # Only the examples that import a regenerated package can break, so only those run.
-      # A failure here fails the sync: the refresh must not open a pull request that
-      # breaks a storefront.
+      # The errors go in the pull request body, and the sync still opens it, held as a draft.
       - name: Typecheck the affected examples
+        id: typecheck
         if: steps.sync.outcome == 'success' && steps.sync.outputs.code == '0'
+        continue-on-error: true
+        shell: bash
         run: |
           summary="${RUNNER_TEMP}/spec-sync-summary.json"
           if [ ! -f "$summary" ]; then
@@ -165,7 +168,7 @@ jobs:
           filters=""
           for e in $examples; do filters="$filters --filter $e"; done
           echo "Typechecking:$filters"
-          pnpm $filters run type:check
+          pnpm $filters --no-bail run type:check 2>&1 | tee "${RUNNER_TEMP}/spec-sync-typecheck.log"
 
       # Every regenerated package has tests, and mcp.test.ts fails for a tool without a written
       # description. The outcome goes in the pull request body; the sync still opens it.
@@ -229,7 +232,16 @@ jobs:
             failure) tests=fail ;;
             *) tests="not run" ;;
           esac
-          body=$(jq -r --arg tests "$tests" '
+          case "${{ steps.typecheck.outcome }}" in
+            success) types=pass ;;
+            failure) types=fail ;;
+            *) types="not run" ;;
+          esac
+          type_errors="${RUNNER_TEMP}/spec-sync-type-errors.txt"
+          touch "${RUNNER_TEMP}/spec-sync-typecheck.log"
+          grep 'error TS' "${RUNNER_TEMP}/spec-sync-typecheck.log" > "$type_errors" || true
+          body=$(jq -r --arg tests "$tests" --arg types "$types" --rawfile typeErrors "$type_errors" '
+            ($typeErrors | split("\n") | map(select(. != ""))) as $errors |
             "Regenerated `packages/sdks/specs/" + .specFile + "` from the spec published at developer.elasticpath.com"
             + (if .upstreamTimestamp then " on " + .upstreamTimestamp else "" end) + ".\n\n"
             + "| | |\n|---|---|\n"
@@ -242,6 +254,7 @@ jobs:
             + "| Exports removed | " + (.exportsRemoved | length | tostring) + " |\n"
             + "| Tools without a written description | " + (.toolsWithoutDescription | length | tostring) + " |\n"
             + "| Package tests | " + $tests + " |\n"
+            + "| Example type checks | " + $types + " |\n"
             + (if .breaking then
                 "\n> [!WARNING]\n> This regeneration removes exported symbols from a published package. Held as a draft.\n\n"
                 + (.exportsRemoved | map("- `" + . + "`") | join("\n")) + "\n"
@@ -255,7 +268,14 @@ jobs:
             + (if $tests == "fail" then
                 "\n> [!WARNING]\n> The regenerated packages\u0027 tests fail. See the sync job\u0027s test step. Held as a draft.\n"
               else "" end)
-            + "\nMerging this pull request publishes to npm."
+            + (if $types == "fail" then
+                "\n> [!WARNING]\n> The type check of the affected examples fails. Fix the examples on this branch. Held as a draft.\n\n"
+                + (if ($errors | length) > 0 then
+                    (if ($errors | length) > 20 then "The first 20 of " + ($errors | length | tostring) + " errors:\n\n" else "" end)
+                    + "```\n" + ($errors[:20] | join("\n")) + "\n```\n"
+                  else "See the sync job\u0027s type check step.\n" end)
+              else "" end)
+            + "\nMerging this pull request adds the packages to the next release pull request. Merging that one publishes to npm."
           ' "$summary")
 
           existing=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
@@ -270,9 +290,9 @@ jobs:
             echo "Opened PR #$existing"
           fi
 
-          if [ "$held" = "true" ] || [ "$tests" = "fail" ]; then
+          if [ "$held" = "true" ] || [ "$tests" = "fail" ] || [ "$types" = "fail" ]; then
             gh pr ready --undo "$existing" || true
-            echo "::warning::Exports removed, tools undescribed or tests failing; pull request held as a draft."
+            echo "::warning::Exports removed, tools undescribed, tests failing or examples not type checking; pull request held as a draft."
           fi
 
   # A spec the docs site would not serve must not pass unnoticed, but it must not stop the

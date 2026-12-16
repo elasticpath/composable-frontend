@@ -6,8 +6,8 @@ step with those specs.
 
 `.github/workflows/spec-sync.yml` runs this on a schedule. For each spec whose published
 version differs from ours, it refreshes the working spec, regenerates the affected clients,
-writes a changeset and opens a **draft** pull request. A human merges it, and merging is what
-publishes to npm.
+writes a changeset and opens a **draft** pull request. A human merges it, which adds the packages
+to the next release pull request. Merging that one publishes to npm.
 
 ## Run it by hand
 
@@ -57,7 +57,8 @@ its spec as current forever. A spec absent from the baseline counts as fully cha
    until a human writes the description, lists it in `specs/config/redocly.yaml` and regenerates.
 8. Writes a summary JSON the workflow turns into the pull request body. `held` is true when
    step 6 removed an export or step 7 found a tool. The workflow also runs the regenerated
-   packages' tests and holds the pull request as a draft when they fail.
+   packages' tests and type checks the examples that import those packages. When either fails,
+   it holds the pull request as a draft. The pull request lists the type errors.
 
 ## Exit codes
 
