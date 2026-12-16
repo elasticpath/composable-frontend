@@ -466,6 +466,12 @@ export const zResponseErrorItem = z.object({
           description: "The code associated with the error.",
         })
         .optional(),
+      attribute: z
+        .string()
+        .register(z.globalRegistry, {
+          description: "The filter attribute that caused the error.",
+        })
+        .optional(),
       order_id: z
         .string()
         .register(z.globalRegistry, {
@@ -1383,9 +1389,10 @@ export const zUpdateAllOrNothingOptionsObject = z.object({
     .boolean()
     .register(z.globalRegistry, {
       description:
-        "When set to`true`, if an error occurs for any item, no items are updated in the cart. When set to `false`, valid items are updated in the cart and the items with errors are reported in the response. Default is `true`.",
+        "When `true` (the default), an error on any item fails the request and no item is updated.\nWhen `false`, the valid items are updated and each failed item is reported in `errors`.\n",
     })
-    .optional(),
+    .optional()
+    .default(true),
 })
 
 /**
@@ -2680,6 +2687,14 @@ export const zOrderItemFormattedUnitPriceData = z.object({
 })
 
 /**
+ * ExtendedAttributes
+ */
+export const zExtendedAttributes = z.record(
+  z.string(),
+  z.union([z.string().min(1).max(512), z.number(), z.boolean()]),
+)
+
+/**
  * OrderItemResponse
  */
 export const zOrderItemResponse = z.object({
@@ -2825,6 +2840,14 @@ export const zOrderItemResponse = z.object({
           description: "Related tax items.",
         })
         .optional(),
+      custom_discounts: z
+        .object({
+          data: z.array(zRelationshipItem).nullish(),
+        })
+        .register(z.globalRegistry, {
+          description: "Related custom discounts applied to this item.",
+        })
+        .optional(),
       promotions: z
         .object({
           data: z.array(zRelationshipItem).nullish(),
@@ -2930,6 +2953,7 @@ export const zOrderItemResponse = z.object({
     })
     .optional(),
   custom_attributes: zCustomAttributes.readonly().optional(),
+  extended_attributes: zExtendedAttributes.optional(),
   shipping_group_id: z
     .string()
     .register(z.globalRegistry, {
@@ -3277,7 +3301,8 @@ export const zOrderMeta = z.object({
   is_manual: z
     .boolean()
     .register(z.globalRegistry, {
-      description: "Specifies if the order was created manually.",
+      description:
+        "`true` for a manual order, one whose state is owned by a system outside Elastic Path. A manual order publishes no events, accepts no transactions, cannot be updated through `PUT /v2/orders/{orderID}` and cannot be anonymized.",
     })
     .optional(),
 })
@@ -3286,18 +3311,12 @@ export const zOrderMeta = z.object({
  * Contact
  */
 export const zContact = z.object({
-  email: z
-    .string()
-    .register(z.globalRegistry, {
-      description: "The email address of the contact.",
-    })
-    .optional(),
-  name: z
-    .string()
-    .register(z.globalRegistry, {
-      description: "The name of the contact.",
-    })
-    .optional(),
+  email: z.string().register(z.globalRegistry, {
+    description: "The email address of the contact.",
+  }),
+  name: z.string().register(z.globalRegistry, {
+    description: "The name of the contact.",
+  }),
 })
 
 /**
@@ -3390,6 +3409,13 @@ export const zOrderResponse = z.object({
       description: "Specifies if the order is anonymized.",
     })
     .optional(),
+  origin: z
+    .enum(["platform", "external"])
+    .register(z.globalRegistry, {
+      description:
+        "Where the order originated. `platform` is a sale made through Elastic Path. `external` is an order that originated in another system and was recorded in Elastic Path. Orders created through checkout are `platform`. It cannot be changed through `PUT /v2/orders/{orderID}`.",
+    })
+    .optional(),
   payment_intent_id: z
     .string()
     .register(z.globalRegistry, {
@@ -3398,6 +3424,7 @@ export const zOrderResponse = z.object({
     })
     .optional(),
   custom_attributes: zCustomAttributes.optional(),
+  extended_attributes: zExtendedAttributes.optional(),
   links: z.record(z.string(), z.unknown()).optional(),
   meta: zOrderMeta.optional(),
   billing_address: zBillingAddress.optional(),
@@ -3462,9 +3489,25 @@ export const zOrderEntityResponse = z.object({
     .optional(),
 })
 
+export const zResponsePaginationResultsOrders = z.object({
+  total: z
+    .int()
+    .register(z.globalRegistry, {
+      description: "The total page count.",
+    })
+    .optional(),
+  total_method: z
+    .enum(["exact", "lower_bound", "observed"])
+    .register(z.globalRegistry, {
+      description:
+        "The method used to calculate the total. See [Pagination](/guides/Getting-Started/pagination#total-method-calculation) for more details.",
+    })
+    .optional(),
+})
+
 export const zResponseMetaOrders = z.object({
   page: zResponsePaginationPage.optional(),
-  results: zResponsePaginationResults.optional(),
+  results: zResponsePaginationResultsOrders.optional(),
 })
 
 export const zOrderCollectionResponse = z.object({
@@ -3599,12 +3642,56 @@ export const zOrdersFulfilledData = z.object({
 })
 
 /**
+ * ExtendedAttributesUpdate
+ */
+export const zExtendedAttributesUpdate = z.record(
+  z.string(),
+  z.union([z.string().min(1).max(512), z.number(), z.boolean()]).nullable(),
+)
+
+/**
+ * ExtendedAttributesUpdateOrder
+ *
+ * The keys to add, change or remove on the order. Each key is the `slug` of an [extended attribute definition](/docs/api/commerce-extensions/extended-attributes) for `order`. The request merges into the stored keys:
+ *
+ * - A key with a value is added or changed.
+ * - A key set to `null` is removed.
+ * - A stored key that you leave out does not change.
+ *
+ * Limits and checks:
+ *
+ * - Only keys the store defines are stored. A value for any other key is ignored.
+ * - An order can store up to 100 keys after the merge. More returns `422 Unprocessable Entity`.
+ * - Each value must satisfy its definition. A failed check returns `400 Bad Request`.
+ * - A key whose definition sets `allow_null_values` to `false` must have a value after the merge. This is checked only when the request sends at least one order key.
+ *
+ * Storing personal information in `extended_attributes` is not recommended.
+ *
+ */
+export const zExtendedAttributesUpdateOrder = zExtendedAttributesUpdate
+
+/**
+ * OrdersExtendedAttributesData
+ */
+export const zOrdersExtendedAttributesData = z.object({
+  type: z.string().register(z.globalRegistry, {
+    description: "The type of the resource. You must use `order`.",
+  }),
+  extended_attributes: zExtendedAttributesUpdateOrder,
+})
+
+/**
  * OrdersUpdateRequest
  */
 export const zOrdersUpdateRequest = z.object({
   data: z
     .intersection(
-      z.union([zOrdersAddressData, zOrdersCancelData, zOrdersFulfilledData]),
+      z.union([
+        zOrdersAddressData,
+        zOrdersCancelData,
+        zOrdersFulfilledData,
+        zOrdersExtendedAttributesData,
+      ]),
       z.object({
         external_ref: z
           .string()
@@ -3613,6 +3700,7 @@ export const zOrdersUpdateRequest = z.object({
               "Represents an optional external ID reference for an order. It can contain alphanumeric characters, special characters, and spaces, and is not required to be unique. The maximum allowed length is 64 characters. It can be used to include an external reference from a separate company system.",
           })
           .optional(),
+        extended_attributes: zExtendedAttributesUpdateOrder.optional(),
       }),
     )
     .optional(),
@@ -3646,6 +3734,93 @@ export const zOrderItemCollectionResponse = z.object({
         "Optional included data such as tax items, custom discounts, and promotions.\n",
     })
     .optional(),
+})
+
+/**
+ * ExtendedAttributesUpdateItem
+ *
+ * The keys to add, change or remove on the item. Each key is the `slug` of an [extended attribute definition](/docs/api/commerce-extensions/extended-attributes) for `order_item`. The request merges into the stored keys:
+ *
+ * - A key with a value is added or changed.
+ * - A key set to `null` is removed.
+ * - A stored key that you leave out does not change.
+ *
+ * Limits and checks:
+ *
+ * - Only keys the store defines are stored. A value for any other key is ignored.
+ * - An item can store up to 10 keys after the merge. More returns `422 Unprocessable Entity`.
+ * - Each value must satisfy its definition. A failed check returns `400 Bad Request`.
+ * - A key whose definition sets `allow_null_values` to `false` must have a value after the merge. The service checks this only for an item that sends at least one key in `extended_attributes`.
+ *
+ * Storing personal information in `extended_attributes` is not recommended.
+ *
+ */
+export const zExtendedAttributesUpdateItem = zExtendedAttributesUpdate
+
+/**
+ * Update Order Items Request
+ */
+export const zUpdateOrderItemsRequest = z.object({
+  data: z
+    .array(
+      z.object({
+        type: z
+          .literal("order_item")
+          .register(z.globalRegistry, {
+            description: "The type of the resource. You must use `order_item`.",
+          })
+          .optional(),
+        id: z.uuid().register(z.globalRegistry, {
+          description: "The unique identifier of the order item.",
+        }),
+        extended_attributes: zExtendedAttributesUpdateItem.optional(),
+      }),
+    )
+    .min(1)
+    .max(1000),
+  options: zUpdateAllOrNothingOptionsObject.optional(),
+})
+
+/**
+ * UpdateOrderItemsResponse
+ */
+export const zUpdateOrderItemsResponse = z.object({
+  data: z
+    .array(zOrderItemResponse)
+    .register(z.globalRegistry, {
+      description:
+        "Every item currently on the order, reflecting any successful updates.",
+    })
+    .optional(),
+  errors: z
+    .array(zResponseErrorItem)
+    .register(z.globalRegistry, {
+      description:
+        "A per-item error for each item in the request that could not be applied. Present when options.update_all_or_nothing is false and at least one item failed, or when the whole batch was rejected because options.update_all_or_nothing is true and any item failed.\n",
+    })
+    .optional(),
+})
+
+/**
+ * Update Order Item Request
+ */
+export const zUpdateOrderItemRequest = z.object({
+  data: z.object({
+    type: z
+      .literal("order_item")
+      .register(z.globalRegistry, {
+        description: "The type of the resource. You must use `order_item`.",
+      })
+      .optional(),
+    extended_attributes: zExtendedAttributesUpdateItem.optional(),
+  }),
+})
+
+/**
+ * OrderItemEntityResponse
+ */
+export const zOrderItemEntityResponse = z.object({
+  data: zOrderItemResponse.optional(),
 })
 
 /**
@@ -5341,6 +5516,14 @@ export const zOrderItemResponseWritable = z.object({
           description: "Related tax items.",
         })
         .optional(),
+      custom_discounts: z
+        .object({
+          data: z.array(zRelationshipItem).nullish(),
+        })
+        .register(z.globalRegistry, {
+          description: "Related custom discounts applied to this item.",
+        })
+        .optional(),
       promotions: z
         .object({
           data: z.array(zRelationshipItem).nullish(),
@@ -5445,6 +5628,7 @@ export const zOrderItemResponseWritable = z.object({
       description: "Custom inputs for the order item as a generic object",
     })
     .optional(),
+  extended_attributes: zExtendedAttributes.optional(),
   shipping_group_id: z
     .string()
     .register(z.globalRegistry, {
@@ -5562,6 +5746,13 @@ export const zOrderResponseWritable = z.object({
       description: "Specifies if the order is anonymized.",
     })
     .optional(),
+  origin: z
+    .enum(["platform", "external"])
+    .register(z.globalRegistry, {
+      description:
+        "Where the order originated. `platform` is a sale made through Elastic Path. `external` is an order that originated in another system and was recorded in Elastic Path. Orders created through checkout are `platform`. It cannot be changed through `PUT /v2/orders/{orderID}`.",
+    })
+    .optional(),
   payment_intent_id: z
     .string()
     .register(z.globalRegistry, {
@@ -5570,6 +5761,7 @@ export const zOrderResponseWritable = z.object({
     })
     .optional(),
   custom_attributes: zCustomAttributes.optional(),
+  extended_attributes: zExtendedAttributes.optional(),
   links: z.record(z.string(), z.unknown()).optional(),
   meta: zOrderMeta.optional(),
   billing_address: zBillingAddress.optional(),
@@ -5640,6 +5832,27 @@ export const zOrderCollectionResponseWritable = z.object({
   meta: zResponseMetaOrders.optional(),
 })
 
+/**
+ * ExtendedAttributesUpdateOrder
+ *
+ * The keys to add, change or remove on the order. Each key is the `slug` of an [extended attribute definition](/docs/api/commerce-extensions/extended-attributes) for `order`. The request merges into the stored keys:
+ *
+ * - A key with a value is added or changed.
+ * - A key set to `null` is removed.
+ * - A stored key that you leave out does not change.
+ *
+ * Limits and checks:
+ *
+ * - Only keys the store defines are stored. A value for any other key is ignored.
+ * - An order can store up to 100 keys after the merge. More returns `422 Unprocessable Entity`.
+ * - Each value must satisfy its definition. A failed check returns `400 Bad Request`.
+ * - A key whose definition sets `allow_null_values` to `false` must have a value after the merge. This is checked only when the request sends at least one order key.
+ *
+ * Storing personal information in `extended_attributes` is not recommended.
+ *
+ */
+export const zExtendedAttributesUpdateOrderWritable = zExtendedAttributesUpdate
+
 export const zOrderItemCollectionResponseWritable = z.object({
   data: z.array(zOrderItemResponseWritable).optional(),
   included: z
@@ -5668,6 +5881,54 @@ export const zOrderItemCollectionResponseWritable = z.object({
         "Optional included data such as tax items, custom discounts, and promotions.\n",
     })
     .optional(),
+})
+
+/**
+ * ExtendedAttributesUpdateItem
+ *
+ * The keys to add, change or remove on the item. Each key is the `slug` of an [extended attribute definition](/docs/api/commerce-extensions/extended-attributes) for `order_item`. The request merges into the stored keys:
+ *
+ * - A key with a value is added or changed.
+ * - A key set to `null` is removed.
+ * - A stored key that you leave out does not change.
+ *
+ * Limits and checks:
+ *
+ * - Only keys the store defines are stored. A value for any other key is ignored.
+ * - An item can store up to 10 keys after the merge. More returns `422 Unprocessable Entity`.
+ * - Each value must satisfy its definition. A failed check returns `400 Bad Request`.
+ * - A key whose definition sets `allow_null_values` to `false` must have a value after the merge. The service checks this only for an item that sends at least one key in `extended_attributes`.
+ *
+ * Storing personal information in `extended_attributes` is not recommended.
+ *
+ */
+export const zExtendedAttributesUpdateItemWritable = zExtendedAttributesUpdate
+
+/**
+ * UpdateOrderItemsResponse
+ */
+export const zUpdateOrderItemsResponseWritable = z.object({
+  data: z
+    .array(zOrderItemResponseWritable)
+    .register(z.globalRegistry, {
+      description:
+        "Every item currently on the order, reflecting any successful updates.",
+    })
+    .optional(),
+  errors: z
+    .array(zResponseErrorItem)
+    .register(z.globalRegistry, {
+      description:
+        "A per-item error for each item in the request that could not be applied. Present when options.update_all_or_nothing is false and at least one item failed, or when the whole batch was rejected because options.update_all_or_nothing is true and any item failed.\n",
+    })
+    .optional(),
+})
+
+/**
+ * OrderItemEntityResponse
+ */
+export const zOrderItemEntityResponseWritable = z.object({
+  data: zOrderItemResponseWritable.optional(),
 })
 
 export const zOrdersListResponseWritable = z.object({
@@ -6792,6 +7053,14 @@ export const zGetCustomerOrdersQuery = z.object({
     })
     .optional()
     .default(0),
+  "page[total_method]": z
+    .enum(["exact", "lower_bound", "observed"])
+    .register(z.globalRegistry, {
+      description:
+        "The method used to calculate the total count. `exact` counts every match, `lower_bound` limits expensive count operations, and `observed` uses a lightweight +1 fetch strategy that only indicates whether a next page exists. Any other value returns a `400`. See [Pagination](/guides/Getting-Started/pagination) for more details.",
+    })
+    .optional()
+    .default("exact"),
   filter: z
     .string()
     .register(z.globalRegistry, {
@@ -6861,6 +7130,35 @@ export const zGetOrderItemsQuery = z.object({
 })
 
 export const zGetOrderItemsResponse = zOrderItemCollectionResponse
+
+export const zBulkUpdateOrderItemsBody = zUpdateOrderItemsRequest
+
+export const zBulkUpdateOrderItemsPath = z.object({
+  orderID: z.uuid().register(z.globalRegistry, {
+    description: "The unique identifier of the order.",
+  }),
+})
+
+/**
+ * OK
+ */
+export const zBulkUpdateOrderItemsResponse = zUpdateOrderItemsResponse
+
+export const zUpdateAnOrderItemBody = zUpdateOrderItemRequest
+
+export const zUpdateAnOrderItemPath = z.object({
+  orderID: z.string().register(z.globalRegistry, {
+    description: "The unique identifier of the order.",
+  }),
+  itemID: z.string().register(z.globalRegistry, {
+    description: "The unique identifier of the order item.",
+  }),
+})
+
+/**
+ * OK
+ */
+export const zUpdateAnOrderItemResponse = zOrderItemEntityResponse
 
 export const zAnonymizeOrdersBody = zOrdersAnonymizeRequest.and(z.unknown())
 

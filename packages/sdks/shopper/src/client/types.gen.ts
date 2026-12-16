@@ -2498,6 +2498,10 @@ export type ResponseErrorItem = {
      */
     code?: string
     /**
+     * The filter attribute that caused the error.
+     */
+    attribute?: string
+    /**
      * The order id associated with the error.
      */
     order_id?: string
@@ -3203,7 +3207,9 @@ export type BulkUpdateCartsItemsWithCustomInputs =
  */
 export type UpdateAllOrNothingOptionsObject = {
   /**
-   * When set to`true`, if an error occurs for any item, no items are updated in the cart. When set to `false`, valid items are updated in the cart and the items with errors are reported in the response. Default is `true`.
+   * When `true` (the default), an error on any item fails the request and no item is updated.
+   * When `false`, the valid items are updated and each failed item is reported in `errors`.
+   *
    */
   update_all_or_nothing?: boolean
 }
@@ -4232,6 +4238,13 @@ export type OrderItemFormattedUnitPriceData = {
 }
 
 /**
+ * ExtendedAttributes
+ */
+export type ExtendedAttributes = {
+  [key: string]: string | number | boolean
+}
+
+/**
  * OrderItemResponse
  */
 export type OrderItemResponse = {
@@ -4333,6 +4346,12 @@ export type OrderItemResponse = {
       data?: null | Array<RelationshipItem>
     }
     /**
+     * Related custom discounts applied to this item.
+     */
+    custom_discounts?: {
+      data?: null | Array<RelationshipItem>
+    }
+    /**
      * Related promotions.
      */
     promotions?: {
@@ -4417,6 +4436,15 @@ export type OrderItemResponse = {
    * Custom attributes attached to the order item.
    */
   readonly custom_attributes?: CustomAttributes
+  /**
+   * The item's extended attributes. Each key is the `slug` of an [extended attribute definition](/docs/api/commerce-extensions/extended-attributes) for `order_item`. Values are returned in their native JSON type.
+   *
+   * It can include keys the store no longer defines. An update keeps their values unless it sets the key to `null`.
+   *
+   * To filter orders by a key, see [Filtering](/docs/api/carts/get-customer-orders#extended-attributes).
+   *
+   */
+  extended_attributes?: ExtendedAttributes
   /**
    * The shipping group ID for the order item
    */
@@ -4666,7 +4694,7 @@ export type OrderMeta = {
     shipping_discount?: DiscountFormattedPriceData
   }
   /**
-   * Specifies if the order was created manually.
+   * `true` for a manual order, one whose state is owned by a system outside Elastic Path. A manual order publishes no events, accepts no transactions, cannot be updated through `PUT /v2/orders/{orderID}` and cannot be anonymized.
    */
   is_manual?: boolean
 }
@@ -4678,11 +4706,11 @@ export type Contact = {
   /**
    * The email address of the contact.
    */
-  email?: string
+  email: string
   /**
    * The name of the contact.
    */
-  name?: string
+  name: string
 }
 
 /**
@@ -4746,10 +4774,23 @@ export type OrderResponse = {
    */
   anonymized?: boolean
   /**
+   * Where the order originated. `platform` is a sale made through Elastic Path. `external` is an order that originated in another system and was recorded in Elastic Path. Orders created through checkout are `platform`. It cannot be changed through `PUT /v2/orders/{orderID}`.
+   */
+  origin?: "platform" | "external"
+  /**
    * Stripe Payment Intent ID.  Please see Stripe's Payment Intent [documentation](https://docs.stripe.com/api/payment_intents) for more information on Payment Intents.
    */
   payment_intent_id?: string
   custom_attributes?: CustomAttributes
+  /**
+   * The order's extended attributes. Each key is the `slug` of an [extended attribute definition](/docs/api/commerce-extensions/extended-attributes) for `order`. Values are returned in their native JSON type.
+   *
+   * It can include keys the store no longer defines. An update keeps their values unless it sets the key to `null`.
+   *
+   * To filter orders by a key, see [Filtering](/docs/api/carts/get-customer-orders#extended-attributes).
+   *
+   */
+  extended_attributes?: ExtendedAttributes
   links?: {
     [key: string]: unknown
   }
@@ -4785,9 +4826,20 @@ export type OrderEntityResponse = {
   errors?: Array<ResponseErrorItem>
 }
 
+export type ResponsePaginationResultsOrders = {
+  /**
+   * The total page count.
+   */
+  total?: number
+  /**
+   * The method used to calculate the total. See [Pagination](/guides/Getting-Started/pagination#total-method-calculation) for more details.
+   */
+  total_method?: "exact" | "lower_bound" | "observed"
+}
+
 export type ResponseMetaOrders = {
   page?: ResponsePaginationPage
-  results?: ResponsePaginationResults
+  results?: ResponsePaginationResultsOrders
 }
 
 export type OrderCollectionResponse = {
@@ -4894,14 +4946,59 @@ export type OrdersFulfilledData = {
 }
 
 /**
+ * ExtendedAttributesUpdate
+ */
+export type ExtendedAttributesUpdate = {
+  [key: string]: string | number | boolean | null
+}
+
+/**
+ * ExtendedAttributesUpdateOrder
+ *
+ * The keys to add, change or remove on the order. Each key is the `slug` of an [extended attribute definition](/docs/api/commerce-extensions/extended-attributes) for `order`. The request merges into the stored keys:
+ *
+ * - A key with a value is added or changed.
+ * - A key set to `null` is removed.
+ * - A stored key that you leave out does not change.
+ *
+ * Limits and checks:
+ *
+ * - Only keys the store defines are stored. A value for any other key is ignored.
+ * - An order can store up to 100 keys after the merge. More returns `422 Unprocessable Entity`.
+ * - Each value must satisfy its definition. A failed check returns `400 Bad Request`.
+ * - A key whose definition sets `allow_null_values` to `false` must have a value after the merge. This is checked only when the request sends at least one order key.
+ *
+ * Storing personal information in `extended_attributes` is not recommended.
+ *
+ */
+export type ExtendedAttributesUpdateOrder = ExtendedAttributesUpdate
+
+/**
+ * OrdersExtendedAttributesData
+ */
+export type OrdersExtendedAttributesData = {
+  /**
+   * The type of the resource. You must use `order`.
+   */
+  type: string
+  extended_attributes: ExtendedAttributesUpdateOrder
+}
+
+/**
  * OrdersUpdateRequest
  */
 export type OrdersUpdateRequest = {
-  data?: (OrdersAddressData | OrdersCancelData | OrdersFulfilledData) & {
+  data?: (
+    | OrdersAddressData
+    | OrdersCancelData
+    | OrdersFulfilledData
+    | OrdersExtendedAttributesData
+  ) & {
     /**
      * Represents an optional external ID reference for an order. It can contain alphanumeric characters, special characters, and spaces, and is not required to be unique. The maximum allowed length is 64 characters. It can be used to include an external reference from a separate company system.
      */
     external_ref?: string
+    extended_attributes?: ExtendedAttributesUpdateOrder
   }
 }
 
@@ -4925,6 +5022,83 @@ export type OrderItemCollectionResponse = {
      */
     promotions?: Array<CondensedPromotionResponse>
   }
+}
+
+/**
+ * ExtendedAttributesUpdateItem
+ *
+ * The keys to add, change or remove on the item. Each key is the `slug` of an [extended attribute definition](/docs/api/commerce-extensions/extended-attributes) for `order_item`. The request merges into the stored keys:
+ *
+ * - A key with a value is added or changed.
+ * - A key set to `null` is removed.
+ * - A stored key that you leave out does not change.
+ *
+ * Limits and checks:
+ *
+ * - Only keys the store defines are stored. A value for any other key is ignored.
+ * - An item can store up to 10 keys after the merge. More returns `422 Unprocessable Entity`.
+ * - Each value must satisfy its definition. A failed check returns `400 Bad Request`.
+ * - A key whose definition sets `allow_null_values` to `false` must have a value after the merge. The service checks this only for an item that sends at least one key in `extended_attributes`.
+ *
+ * Storing personal information in `extended_attributes` is not recommended.
+ *
+ */
+export type ExtendedAttributesUpdateItem = ExtendedAttributesUpdate
+
+/**
+ * Update Order Items Request
+ */
+export type UpdateOrderItemsRequest = {
+  data: Array<{
+    /**
+     * The type of the resource. You must use `order_item`.
+     */
+    type?: "order_item"
+    /**
+     * The unique identifier of the order item.
+     */
+    id: string
+    extended_attributes?: ExtendedAttributesUpdateItem
+  }>
+  /**
+   * When extended attributes cannot be validated (`500` or `503`), no item is updated, even when `update_all_or_nothing` is `false`.
+   */
+  options?: UpdateAllOrNothingOptionsObject
+}
+
+/**
+ * UpdateOrderItemsResponse
+ */
+export type UpdateOrderItemsResponse = {
+  /**
+   * Every item currently on the order, reflecting any successful updates.
+   */
+  data?: Array<OrderItemResponse>
+  /**
+   * A per-item error for each item in the request that could not be applied. Present when options.update_all_or_nothing is false and at least one item failed, or when the whole batch was rejected because options.update_all_or_nothing is true and any item failed.
+   *
+   */
+  errors?: Array<ResponseErrorItem>
+}
+
+/**
+ * Update Order Item Request
+ */
+export type UpdateOrderItemRequest = {
+  data: {
+    /**
+     * The type of the resource. You must use `order_item`.
+     */
+    type?: "order_item"
+    extended_attributes?: ExtendedAttributesUpdateItem
+  }
+}
+
+/**
+ * OrderItemEntityResponse
+ */
+export type OrderItemEntityResponse = {
+  data?: OrderItemResponse
 }
 
 /**
@@ -12379,6 +12553,12 @@ export type OrderItemResponseWritable = {
       data?: null | Array<RelationshipItem>
     }
     /**
+     * Related custom discounts applied to this item.
+     */
+    custom_discounts?: {
+      data?: null | Array<RelationshipItem>
+    }
+    /**
      * Related promotions.
      */
     promotions?: {
@@ -12460,6 +12640,15 @@ export type OrderItemResponseWritable = {
     [key: string]: unknown
   }
   /**
+   * The item's extended attributes. Each key is the `slug` of an [extended attribute definition](/docs/api/commerce-extensions/extended-attributes) for `order_item`. Values are returned in their native JSON type.
+   *
+   * It can include keys the store no longer defines. An update keeps their values unless it sets the key to `null`.
+   *
+   * To filter orders by a key, see [Filtering](/docs/api/carts/get-customer-orders#extended-attributes).
+   *
+   */
+  extended_attributes?: ExtendedAttributes
+  /**
    * The shipping group ID for the order item
    */
   shipping_group_id?: string
@@ -12538,10 +12727,23 @@ export type OrderResponseWritable = {
    */
   anonymized?: boolean
   /**
+   * Where the order originated. `platform` is a sale made through Elastic Path. `external` is an order that originated in another system and was recorded in Elastic Path. Orders created through checkout are `platform`. It cannot be changed through `PUT /v2/orders/{orderID}`.
+   */
+  origin?: "platform" | "external"
+  /**
    * Stripe Payment Intent ID.  Please see Stripe's Payment Intent [documentation](https://docs.stripe.com/api/payment_intents) for more information on Payment Intents.
    */
   payment_intent_id?: string
   custom_attributes?: CustomAttributes
+  /**
+   * The order's extended attributes. Each key is the `slug` of an [extended attribute definition](/docs/api/commerce-extensions/extended-attributes) for `order`. Values are returned in their native JSON type.
+   *
+   * It can include keys the store no longer defines. An update keeps their values unless it sets the key to `null`.
+   *
+   * To filter orders by a key, see [Filtering](/docs/api/carts/get-customer-orders#extended-attributes).
+   *
+   */
+  extended_attributes?: ExtendedAttributes
   links?: {
     [key: string]: unknown
   }
@@ -12584,6 +12786,27 @@ export type OrderCollectionResponseWritable = {
   included?: OrdersIncludedWritable
 }
 
+/**
+ * ExtendedAttributesUpdateOrder
+ *
+ * The keys to add, change or remove on the order. Each key is the `slug` of an [extended attribute definition](/docs/api/commerce-extensions/extended-attributes) for `order`. The request merges into the stored keys:
+ *
+ * - A key with a value is added or changed.
+ * - A key set to `null` is removed.
+ * - A stored key that you leave out does not change.
+ *
+ * Limits and checks:
+ *
+ * - Only keys the store defines are stored. A value for any other key is ignored.
+ * - An order can store up to 100 keys after the merge. More returns `422 Unprocessable Entity`.
+ * - Each value must satisfy its definition. A failed check returns `400 Bad Request`.
+ * - A key whose definition sets `allow_null_values` to `false` must have a value after the merge. This is checked only when the request sends at least one order key.
+ *
+ * Storing personal information in `extended_attributes` is not recommended.
+ *
+ */
+export type ExtendedAttributesUpdateOrderWritable = ExtendedAttributesUpdate
+
 export type OrderItemCollectionResponseWritable = {
   data?: Array<OrderItemResponseWritable>
   /**
@@ -12604,6 +12827,49 @@ export type OrderItemCollectionResponseWritable = {
      */
     promotions?: Array<CondensedPromotionResponseWritable>
   }
+}
+
+/**
+ * ExtendedAttributesUpdateItem
+ *
+ * The keys to add, change or remove on the item. Each key is the `slug` of an [extended attribute definition](/docs/api/commerce-extensions/extended-attributes) for `order_item`. The request merges into the stored keys:
+ *
+ * - A key with a value is added or changed.
+ * - A key set to `null` is removed.
+ * - A stored key that you leave out does not change.
+ *
+ * Limits and checks:
+ *
+ * - Only keys the store defines are stored. A value for any other key is ignored.
+ * - An item can store up to 10 keys after the merge. More returns `422 Unprocessable Entity`.
+ * - Each value must satisfy its definition. A failed check returns `400 Bad Request`.
+ * - A key whose definition sets `allow_null_values` to `false` must have a value after the merge. The service checks this only for an item that sends at least one key in `extended_attributes`.
+ *
+ * Storing personal information in `extended_attributes` is not recommended.
+ *
+ */
+export type ExtendedAttributesUpdateItemWritable = ExtendedAttributesUpdate
+
+/**
+ * UpdateOrderItemsResponse
+ */
+export type UpdateOrderItemsResponseWritable = {
+  /**
+   * Every item currently on the order, reflecting any successful updates.
+   */
+  data?: Array<OrderItemResponseWritable>
+  /**
+   * A per-item error for each item in the request that could not be applied. Present when options.update_all_or_nothing is false and at least one item failed, or when the whole batch was rejected because options.update_all_or_nothing is true and any item failed.
+   *
+   */
+  errors?: Array<ResponseErrorItem>
+}
+
+/**
+ * OrderItemEntityResponse
+ */
+export type OrderItemEntityResponseWritable = {
+  data?: OrderItemResponseWritable
 }
 
 export type OrdersListResponseWritable = {
@@ -17594,6 +17860,10 @@ export type GetCustomerOrdersData = {
      */
     "page[offset]"?: number
     /**
+     * The method used to calculate the total count. `exact` counts every match, `lower_bound` limits expensive count operations, and `observed` uses a lightweight +1 fetch strategy that only indicates whether a next page exists. Any other value returns a `400`. See [Pagination](/guides/Getting-Started/pagination) for more details.
+     */
+    "page[total_method]"?: "exact" | "lower_bound" | "observed"
+    /**
      * For the general syntax, see [**Filtering**](/guides/Getting-Started/filtering), but you must go to a specific endpoint documentation to understand the attributes and operators an endpoint supports.
      *
      */
@@ -17673,9 +17943,21 @@ export type UpdateAnOrderErrors = {
    */
   400: ResponseErrorResponse
   /**
+   * Not Found
+   */
+  404: ResponseErrorResponse
+  /**
    * Unprocessable Entity
    */
   422: ResponseErrorResponse
+  /**
+   * Internal Server Error. The order is not saved. If the request ships or cancels the order, those changes may already be made.
+   */
+  500: ResponseErrorResponse
+  /**
+   * Service Unavailable. Nothing is written. Try again later.
+   */
+  503: ResponseErrorResponse
 }
 
 export type UpdateAnOrderError = UpdateAnOrderErrors[keyof UpdateAnOrderErrors]
@@ -17713,6 +17995,114 @@ export type GetOrderItemsResponses = {
 
 export type GetOrderItemsResponse =
   GetOrderItemsResponses[keyof GetOrderItemsResponses]
+
+export type BulkUpdateOrderItemsData = {
+  body: UpdateOrderItemsRequest
+  path: {
+    /**
+     * The unique identifier of the order.
+     */
+    orderID: string
+  }
+  query?: never
+  url: "/v2/orders/{orderID}/items"
+}
+
+export type BulkUpdateOrderItemsErrors = {
+  /**
+   * Bad Request
+   */
+  400: ResponseErrorResponse
+  /**
+   * Not Found
+   */
+  404: ResponseErrorResponse
+  /**
+   * Conflict
+   */
+  409: ResponseErrorResponse
+  /**
+   * Unprocessable Entity
+   */
+  422: ResponseErrorResponse
+  /**
+   * Internal Server Error. Nothing is written.
+   */
+  500: ResponseErrorResponse
+  /**
+   * Service Unavailable. Nothing is written. Try again later.
+   */
+  503: ResponseErrorResponse
+}
+
+export type BulkUpdateOrderItemsError =
+  BulkUpdateOrderItemsErrors[keyof BulkUpdateOrderItemsErrors]
+
+export type BulkUpdateOrderItemsResponses = {
+  /**
+   * OK
+   */
+  200: UpdateOrderItemsResponse
+}
+
+export type BulkUpdateOrderItemsResponse =
+  BulkUpdateOrderItemsResponses[keyof BulkUpdateOrderItemsResponses]
+
+export type UpdateAnOrderItemData = {
+  body: UpdateOrderItemRequest
+  path: {
+    /**
+     * The unique identifier of the order.
+     */
+    orderID: string
+    /**
+     * The unique identifier of the order item.
+     */
+    itemID: string
+  }
+  query?: never
+  url: "/v2/orders/{orderID}/items/{itemID}"
+}
+
+export type UpdateAnOrderItemErrors = {
+  /**
+   * Bad Request
+   */
+  400: ResponseErrorResponse
+  /**
+   * Not Found
+   */
+  404: ResponseErrorResponse
+  /**
+   * Conflict
+   */
+  409: ResponseErrorResponse
+  /**
+   * Unprocessable Entity
+   */
+  422: ResponseErrorResponse
+  /**
+   * Internal Server Error. Nothing is written.
+   */
+  500: ResponseErrorResponse
+  /**
+   * Service Unavailable. Nothing is written. Try again later.
+   */
+  503: ResponseErrorResponse
+}
+
+export type UpdateAnOrderItemError =
+  UpdateAnOrderItemErrors[keyof UpdateAnOrderItemErrors]
+
+export type UpdateAnOrderItemResponses = {
+  /**
+   * OK
+   */
+  200: OrderItemEntityResponse
+}
+
+export type UpdateAnOrderItemResponse =
+  UpdateAnOrderItemResponses[keyof UpdateAnOrderItemResponses]
 
 export type AnonymizeOrdersData = {
   body?: OrdersAnonymizeRequest & unknown
