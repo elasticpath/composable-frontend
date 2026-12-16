@@ -12712,6 +12712,49 @@ export const zIncludedResponse = z
   })
 
 /**
+ * Indexes each product's variation options in `meta.search.variation_options`, separately for parent products and child products. Both are off by default. A filter on these fields matches only products whose side is on. Changing either takes effect after the catalog is reindexed. On update, leaving a key or the object out keeps the current value. Turning off the last side is refused while a search profile or search rule names one of the fields.
+ *
+ */
+export const zIndexVariationOptionsRequest = z
+  .object({
+    parent_products: z
+      .boolean()
+      .register(z.globalRegistry, {
+        description:
+          "Indexes the variation options of parent products. On create, defaults to `false`.",
+      })
+      .optional(),
+    child_products: z
+      .boolean()
+      .register(z.globalRegistry, {
+        description:
+          "Indexes the variation options of child products. On create, defaults to `false`.",
+      })
+      .optional(),
+  })
+  .register(z.globalRegistry, {
+    description:
+      "Indexes each product's variation options in `meta.search.variation_options`, separately for parent products and child products. Both are off by default. A filter on these fields matches only products whose side is on. Changing either takes effect after the catalog is reindexed. On update, leaving a key or the object out keeps the current value. Turning off the last side is refused while a search profile or search rule names one of the fields.\n",
+  })
+
+/**
+ * Whether parent products and child products carry their variation options in `meta.search.variation_options`.
+ */
+export const zIndexVariationOptions = z
+  .object({
+    parent_products: z.boolean().register(z.globalRegistry, {
+      description: "Whether parent products carry their variation options.",
+    }),
+    child_products: z.boolean().register(z.globalRegistry, {
+      description: "Whether child products carry their variation options.",
+    }),
+  })
+  .register(z.globalRegistry, {
+    description:
+      "Whether parent products and child products carry their variation options in `meta.search.variation_options`.",
+  })
+
+/**
  * Deprecated. Prefer the index-wide `stem` on the indexable fields resource, which applies to every text field. A per-field value still overrides it, but mixing tokenization settings across the query fields of one search profile changes how queries are matched — see the Indexable Fields guide.
  * When true, enables word stemming on this field using [Snowball stemmer](https://snowballstem.org/). Stemming reduces words to their root form at index and query time, so a search for "running" will also match products containing "run" or "runs". This improves search recall for descriptive text fields where shoppers may use different word forms than those used in product data. Only valid for string-typed fields.
  * Text fields stem by default. Set `false` to turn stemming off for this field, overriding the index-wide `stem` setting.
@@ -12727,7 +12770,7 @@ export const zStem = z.boolean().register(z.globalRegistry, {
 export const zIndexableFieldRequest = z.object({
   name: z.string().min(1).register(z.globalRegistry, {
     description:
-      "The name of the field to index. Two formats are supported:\n\n- **Extension fields**: `extensions.products(<template_slug>).<field_name>` — indexes a field from a product extension template. The field must exist and be enabled in the flows service.\n- **Shopper attribute fields**: `shopper_attributes.<attribute_name>` — indexes a merchant-defined shopper attribute. At store level, the type comes from the store's `shopper` attribute definition for that name, or `string` with no definition. At organization level, always typed as `string`. The attribute name must be no longer than **64 characters** and can only contain alphanumeric characters, underscores (`_`), and hyphens (`-`).\n- **Admin attribute fields**: `admin_attributes.<attribute_name>` — indexes a merchant-defined admin attribute. At store level, the type comes from the store's `admin` attribute definition for that name, or `string` with no definition. At organization level, always typed as `string`. The attribute name must be no longer than **64 characters** and can only contain alphanumeric characters, underscores (`_`), and hyphens (`-`).\n",
+      "The name of the field to index. These formats are supported:\n\n- **Extension fields**: `extensions.products(<template_slug>).<field_name>` — indexes a field from a product extension template. The field must exist and be enabled in the flows service.\n- **Shopper attribute fields**: `shopper_attributes.<attribute_name>` — indexes a merchant-defined shopper attribute. At store level, the type comes from the store's `shopper` attribute definition for that name, or `string` with no definition. At organization level, always typed as `string`. The attribute name must be no longer than **64 characters** and can only contain alphanumeric characters, underscores (`_`), and hyphens (`-`).\n- **Admin attribute fields**: `admin_attributes.<attribute_name>` — indexes a merchant-defined admin attribute. At store level, the type comes from the store's `admin` attribute definition for that name, or `string` with no definition. At organization level, always typed as `string`. The attribute name must be no longer than **64 characters** and can only contain alphanumeric characters, underscores (`_`), and hyphens (`-`).\n- **JSON Child Fields**: `<root>.<path>` — indexes one value inside a JSON Root Field (see `json_string`). `<root>` is the JSON Root Field's name. `<path>` is the JSON keys leading to the value, separated by `.`, each spelled exactly as in the product's JSON. In `extensions.products(Details).attributes.Color Rendering Index (CRI)`, the keys are `attributes` and `Color Rendering Index (CRI)`. A key can hold spaces, `/`, parentheses and other characters, but cannot be empty. Shoppers filter, facet and sort on the field's `search_name`, returned in the response.\n",
   }),
   facetable: z
     .boolean()
@@ -12770,7 +12813,7 @@ export const zIndexableFieldRequest = z.object({
     .boolean()
     .register(z.globalRegistry, {
       description:
-        "Marks a `string` field whose value is a stringified JSON object as a JSON Root Field. A JSON Root Field is not indexed itself. Its top-level keys are indexed by declaring JSON Child Fields named `<root>.<key>`, for example `extensions.products(Details).attributes.color`.\n",
+        'Marks a `string` field whose value is a stringified JSON object as a JSON Root Field. A JSON Root Field is not indexed itself. Its values are indexed by declaring JSON Child Fields named `<root>.<path>`, where the path is one or more keys separated by dots leading to a value at any depth, for example `extensions.products(Details).attributes.color` or `extensions.products(Details).attributes.dc_009.US`. If the JSON has a key that contains the whole path with its dots, such as `"dc_009.US"`, that key is read. Only when it is absent are the nested objects read, such as `{"dc_009": {"US": 0}}`. One JSON Child Field cannot be a path prefix of another, so `<root>.a.b` and `<root>.a.b.c` cannot be declared together. A JSON Child Field key can hold spaces, `/`, parentheses and other characters, but cannot be empty, such as `extensions.products(Details).attributes.Color Rendering Index (CRI)`. The field keeps that `name`. Its search name replaces each key character outside letters, digits, `_` and `-` with `_`, here `extensions.products(Details).attributes.Color_Rendering_Index__CRI_`, and filters, facets and sorts use the search name. The response returns it in `search_name`. Two fields with the same search name, such as `Odor/Scent` and `Odor Scent` under one root, are rejected.\n',
     })
     .optional()
     .default(false),
@@ -12854,6 +12897,14 @@ export const zIndexableFieldsRequestAttributes = z.object({
         "Enables word stemming across every text field in the index, using the [Snowball stemmer](https://snowballstem.org/). Stemming reduces words to their root form when indexing and when searching, so a search for `running` also matches products containing `run` or `runs`.\nDefaults to `true`, so stemming applies to all text fields unless you turn it off here. Set `stem: false` to disable stemming for the whole index.\nThis is the recommended way to configure stemming. A `stem` value set on an individual field or core field override takes precedence over this setting for that field.\n",
     })
     .optional(),
+  categories_include_slugs: z
+    .boolean()
+    .register(z.globalRegistry, {
+      description:
+        "Writes each node's slug into the category values in `meta.search.categories.lvl0`, `lvl1` and so on, as `Name#slug` joined by ` > `, for example `Shoes#shoes > Running#running`. A node with no slug is written as `Name#`. Shoppers can then read the slug from a category facet value by splitting at the last `#`.\nOn create, defaults to `false`. On update, leaving it out keeps the current value. Changing it takes effect after the catalog is reindexed. Changing it is not checked against search profiles or search rules that filter on category values; update those to match the new values.\n",
+    })
+    .optional(),
+  index_variation_options: zIndexVariationOptionsRequest.optional(),
 })
 
 /**
@@ -12917,8 +12968,15 @@ export const zFieldType = z
 
 export const zIndexableField = z.object({
   name: z.string().min(1).register(z.globalRegistry, {
-    description: "The name of the field.",
+    description: "The name of the field, as configured.",
   }),
+  search_name: z
+    .string()
+    .register(z.globalRegistry, {
+      description:
+        "The name shoppers filter, facet and sort on, and that search profiles, search rules and search overrides use. In most cases it equals `name`. It differs only for a JSON Child Field whose key holds a character outside letters, digits, `_` and `-`, each of which becomes `_`. Send `name`, not `search_name`, on an update.\n",
+    })
+    .readonly(),
   type: zFieldType,
   facetable: z
     .boolean()
@@ -13001,6 +13059,11 @@ export const zIndexableFieldsAttributes = z.object({
         "Whether word stemming is enabled across every text field in the index. Omitted when it has never been set, in which case the default of `true` applies. A `stem` value on an individual field or core field override takes precedence over this setting for that field.\n",
     })
     .optional(),
+  categories_include_slugs: z.boolean().register(z.globalRegistry, {
+    description:
+      "Whether each category value in `meta.search.categories.lvl0`, `lvl1` and so on carries the node's slug, as `Name#slug`. `false` when it has never been set.\n",
+  }),
+  index_variation_options: zIndexVariationOptions,
 })
 
 export const zSearchableFieldAttributes = z.object({
@@ -13211,38 +13274,6 @@ export const zSearchOverrideType = z
       "Represents the type of object being returned. Always `catalog_search_override`.",
   })
 
-export const zSearchOverrideField = z.object({
-  value: z.unknown().register(z.globalRegistry, {
-    description: "The search value of the field.",
-  }),
-  private: z.boolean().register(z.globalRegistry, {
-    description:
-      "True when the value changes search and is left off the search hit. False when the hit shows the value.",
-  }),
-})
-
-export const zSearchOverrideAttributes = z.object({
-  fields: z
-    .record(z.string(), zSearchOverrideField)
-    .register(z.globalRegistry, {
-      description: "Each overridden field, keyed by indexed field name.",
-    }),
-  expires_at: z.iso
-    .datetime()
-    .register(z.globalRegistry, {
-      description:
-        "The instant the override stops being applied. When this instant is before the current time, the override is not written onto the index and is not copied onto a later index. A value already in the index stays. Omitted means the override does not expire until it is cleared or superseded.",
-    })
-    .optional(),
-  persist_across_releases: z
-    .boolean()
-    .register(z.globalRegistry, {
-      description:
-        "When false, the override is written only onto releases that already have a search index. A reindex or a migration rebuild of one of those releases keeps it. A release created later does not. True, and omitted, write the override onto later releases as well. Omitted reads back as true.",
-    })
-    .optional(),
-})
-
 export const zSearchOverrideMeta = z.object({
   created_at: z.iso.datetime().register(z.globalRegistry, {
     description: "The date and time the search override was created.",
@@ -13250,19 +13281,13 @@ export const zSearchOverrideMeta = z.object({
   updated_at: z.iso.datetime().register(z.globalRegistry, {
     description: "The date and time the search override was last updated.",
   }),
-})
-
-export const zSearchOverride = z.object({
-  id: z.string().register(z.globalRegistry, {
-    description: "The ID of the product the search override applies to.",
-  }),
-  type: zSearchOverrideType,
-  attributes: zSearchOverrideAttributes,
-  meta: zSearchOverrideMeta,
-})
-
-export const zSearchOverrideResponse = z.object({
-  data: zSearchOverride,
+  organisation_omits_all_catalogs: z
+    .boolean()
+    .register(z.globalRegistry, {
+      description:
+        "On a store list, GET, or update, true while the organisation has omitted this product from every catalog, whatever the date on that override. Absent when that organisation override names a catalog or is not set. A store update cannot set this value. The store's `omitted_catalog_ids` stays the list the store stored.",
+    })
+    .optional(),
 })
 
 export const zSearchOverrideFieldInput = z.object({
@@ -13292,11 +13317,11 @@ export const zUpdateSearchOverrideAttributes = z.object({
         "Each field to override, keyed by field name. A name is a core product field that is not a pattern, or a field configured on the tenant's indexable fields. A pattern such as `price.*.amount` is not a name. A concrete nested path such as `price.USD.amount` is accepted only when that path is configured as an indexable field. A name indexed as an object, such as `price`, is rejected; set a nested field name instead. Each entry is an object with `value` and an optional `private` boolean.\n",
     })
     .optional(),
-  expires_at: z.iso
+  applies_to_releases_created_until: z.iso
     .datetime()
     .register(z.globalRegistry, {
       description:
-        "The instant the override stops being applied. When this instant is before the current time, the override is not written onto the index and is not copied onto a later index. A value already in the index stays. Omit means the override does not expire until it is cleared or superseded.",
+        "The latest time a release can have been requested and still receive this override. A past instant is stored and returned. A release requested at or before this instant receives the override, including when its search index is rebuilt after this instant has passed. A value already in the index stays until that index is next built. A release requested after this instant shows the catalog value, and the product is not omitted. Omit it and there is no instant. List, GET, and update are not for one release. They compare this instant with the current time to choose the field owner that is shown and to match a list filter on the name.",
     })
     .optional(),
   persist_across_releases: z
@@ -13310,7 +13335,14 @@ export const zUpdateSearchOverrideAttributes = z.object({
     .array(z.string())
     .register(z.globalRegistry, {
       description:
-        "The field names whose override to remove. A name follows the same rule as `fields`: a core product field that is not a pattern, or a name configured on the tenant's indexable fields. A name indexed as an object, such as `price`, is rejected. A cleared field is removed from the search hit's `meta.search_overrides`.\n\nSearch keeps the field's last override value until the product is next indexed. The catalog value is not put back.\n",
+        "The field names whose override to remove. A name follows the same rule as `fields`: a core product field that is not a pattern, or a name configured on the tenant's indexable fields. A name indexed as an object, such as `price`, is rejected. A cleared field is removed from the search hit's `meta.search_overrides`.\n\nA cleared field is removed from the search hit. Search keeps matching the last value from this override until the product is next indexed. When a store clears a field the organisation also set, list and GET still return that organisation value with `cleared_at_store`, and shoppers match the product's catalog value. When an organisation clears a field the store has not set, shoppers in that organisation's stores match the product's catalog value.\n",
+    })
+    .optional(),
+  omitted_catalog_ids: z
+    .array(z.string())
+    .register(z.globalRegistry, {
+      description:
+        "Catalogs whose search indexes omit this product. Each entry is a catalog id. `all` omits the product from every catalog of the tenant and must be the only entry. A list with `all` and a catalog id is refused. Send an empty array to clear the stored list. That does not put the product back into a search index that already omitted it. Leave this out to keep the stored list. A catalog id that matches no index of this tenant omits nothing. The product stays in the catalog.\n",
     })
     .optional(),
 })
@@ -13320,6 +13352,24 @@ export const zUpdateSearchOverrideRequest = z.object({
     type: zSearchOverrideType,
     attributes: zUpdateSearchOverrideAttributes,
   }),
+})
+
+export const zBulkSearchOverrideOp = z.object({
+  id: z.string().register(z.globalRegistry, {
+    description: "The ID of the product the search override applies to.",
+  }),
+  type: zSearchOverrideType,
+  attributes: zUpdateSearchOverrideAttributes,
+})
+
+export const zBulkSearchOverridesRequest = z.object({
+  data: z
+    .array(zBulkSearchOverrideOp)
+    .min(1)
+    .max(100)
+    .register(z.globalRegistry, {
+      description: "One entry per product.",
+    }),
 })
 
 export const zCreateStopwordSetRequest = z.object({
@@ -14332,6 +14382,66 @@ export const zStopwordSetResponse = z.object({
   data: zStopwordSet,
 })
 
+export const zSearchOverrideField = z.object({
+  value: z.unknown().register(z.globalRegistry, {
+    description: "The search value of the field.",
+  }),
+  private: z.boolean().register(z.globalRegistry, {
+    description:
+      "True when the value changes search and is left off the search hit. False when the hit shows the value.",
+  }),
+  owner: zResourceOwner,
+  cleared_at_store: z
+    .boolean()
+    .register(z.globalRegistry, {
+      description:
+        "True on a store list or GET when this organisation value is shown because the store cleared the field. Omitted when the store did not clear it, and omitted on an organisation list or GET.",
+    })
+    .optional(),
+})
+
+export const zSearchOverrideAttributes = z.object({
+  fields: z
+    .record(z.string(), zSearchOverrideField)
+    .register(z.globalRegistry, {
+      description: "Each overridden field, keyed by indexed field name.",
+    }),
+  applies_to_releases_created_until: z.iso
+    .datetime()
+    .register(z.globalRegistry, {
+      description:
+        "The latest time a release can have been requested and still receive this override. A past instant is stored and returned. A release requested at or before this instant receives the override, including when its search index is rebuilt after this instant has passed. A value already in the index stays until that index is next built. A release requested after this instant shows the catalog value, and the product is not omitted. Omit it and there is no instant. List, GET, and update are not for one release. They compare this instant with the current time to choose the field owner that is shown and to match a list filter on the name.",
+    })
+    .optional(),
+  persist_across_releases: z
+    .boolean()
+    .register(z.globalRegistry, {
+      description:
+        "When false, the override is written only onto releases that already have a search index. A reindex or a migration rebuild of one of those releases keeps it. A release created later does not. True, and omitted, write the override onto later releases as well. Omitted reads back as true.",
+    })
+    .optional(),
+  omitted_catalog_ids: z
+    .array(z.string())
+    .register(z.globalRegistry, {
+      description:
+        "Catalogs whose search indexes omit this product. Each entry is a catalog id. `all` omits the product from every catalog of the tenant and must be the only entry. A list with `all` and a catalog id is refused. An empty array names no catalog. A search index that already omitted the product does not get it back until that index is next built. The product stays in the catalog.",
+    })
+    .optional(),
+})
+
+export const zSearchOverride = z.object({
+  id: z.string().register(z.globalRegistry, {
+    description: "The ID of the product the search override applies to.",
+  }),
+  type: zSearchOverrideType,
+  attributes: zSearchOverrideAttributes,
+  meta: zSearchOverrideMeta,
+})
+
+export const zSearchOverrideResponse = z.object({
+  data: zSearchOverride,
+})
+
 export const zSynonymSetMeta = z.object({
   created_at: z.iso.datetime().register(z.globalRegistry, {
     description: "The date and time the synonym set was created.",
@@ -14396,7 +14506,7 @@ export const zSearchIndexMeta = z.object({
   }),
   out_of_sync: z.boolean().register(z.globalRegistry, {
     description:
-      "Whether the search index is out of sync and needs to re-indexed.",
+      "Whether the search index needs to be reindexed. A search index is out of sync after any indexable fields change that affects indexing and stays out of sync until reindexed.",
   }),
   owner: zResourceOwner,
 })
@@ -14499,6 +14609,8 @@ export const zCatalogSearchJobAttributes = z.object({
       "delete-release",
       "reindex-tenant-releases",
       "migrate-store-to-cluster",
+      "migrate-organization-to-cluster",
+      "migrate-catalog-to-cluster",
     ])
     .register(z.globalRegistry, {
       description: "The type of the job.",
@@ -14637,6 +14749,24 @@ export const zCatalogSearchError = z.object({
       description: "Additional supporting meta data for the error.",
     })
     .optional(),
+})
+
+export const zBulkSearchOverrideResult = z.object({
+  id: z.string().register(z.globalRegistry, {
+    description: "The ID of the product.",
+  }),
+  status: z.enum(["success", "failed"]).register(z.globalRegistry, {
+    description:
+      "`success` when the override was stored. `failed` when it was not.",
+  }),
+  attributes: zUpdateSearchOverrideAttributes.optional(),
+  error: zCatalogSearchError.optional(),
+})
+
+export const zBulkSearchOverridesResponse = z.object({
+  results: z.array(zBulkSearchOverrideResult).register(z.globalRegistry, {
+    description: "One entry per product, in request order.",
+  }),
 })
 
 export const zCatalogSearchErrorResponse = z.object({
@@ -16775,6 +16905,116 @@ export const zAccountResponseWritable = zAccount.and(
       .optional(),
   }),
 )
+
+export const zIndexableFieldWritable = z.object({
+  name: z.string().min(1).register(z.globalRegistry, {
+    description: "The name of the field, as configured.",
+  }),
+  type: zFieldType,
+  facetable: z
+    .boolean()
+    .register(z.globalRegistry, {
+      description: "Enables faceting on the field.",
+    })
+    .optional()
+    .default(false),
+  sortable: z
+    .boolean()
+    .register(z.globalRegistry, {
+      description:
+        "When set to true, the field will be sortable. Default: true for numbers, false otherwise.",
+    })
+    .optional(),
+  locale: z
+    .string()
+    .register(z.globalRegistry, {
+      description:
+        "Language of the field's text, as an [ISO 639-1 code](https://en.wikipedia.org/wiki/List_of_ISO_639_language_codes). Omitted when none was configured, in which case the field is indexed as en — omitting it and setting en are identical.",
+    })
+    .optional()
+    .default("en"),
+  stem: zStem.optional(),
+  token_separators: z
+    .array(z.string().length(1))
+    .register(z.globalRegistry, {
+      description:
+        "Deprecated. Prefer the index-wide `token_separators`. Per-field token separators for this field, overriding the index-wide value. An empty array defers to the index-wide setting.\n",
+    })
+    .optional(),
+  symbols_to_index: z
+    .array(z.string().length(1))
+    .register(z.globalRegistry, {
+      description:
+        "Deprecated. Prefer the index-wide `symbols_to_index`. Per-field special characters to index for this field, overriding the index-wide value. An empty array defers to the index-wide setting.\n",
+    })
+    .optional(),
+  json_string: z
+    .boolean()
+    .register(z.globalRegistry, {
+      description:
+        "`true` when the field is a JSON Root Field: a `string` field holding a stringified JSON object whose keys are indexed as JSON Child Fields. Omitted otherwise.\n",
+    })
+    .optional(),
+})
+
+export const zIndexableFieldsAttributesWritable = z.object({
+  fields: z
+    .array(zIndexableFieldWritable)
+    .register(z.globalRegistry, {
+      description: "A collection of indexable fields",
+    })
+    .optional(),
+  core_field_overrides: z
+    .array(zCoreFieldOverride)
+    .register(z.globalRegistry, {
+      description:
+        "Per-field configuration for core product fields (e.g. name, description).",
+    })
+    .optional(),
+  token_separators: z
+    .array(z.string().length(1))
+    .register(z.globalRegistry, {
+      description:
+        "Characters used as token separators across the entire collection.\n",
+    })
+    .optional(),
+  symbols_to_index: z
+    .array(z.string().length(1))
+    .register(z.globalRegistry, {
+      description:
+        "Characters indexed as part of tokens across the entire collection.\n",
+    })
+    .optional(),
+  stem: z
+    .boolean()
+    .register(z.globalRegistry, {
+      description:
+        "Whether word stemming is enabled across every text field in the index. Omitted when it has never been set, in which case the default of `true` applies. A `stem` value on an individual field or core field override takes precedence over this setting for that field.\n",
+    })
+    .optional(),
+  categories_include_slugs: z.boolean().register(z.globalRegistry, {
+    description:
+      "Whether each category value in `meta.search.categories.lvl0`, `lvl1` and so on carries the node's slug, as `Name#slug`. `false` when it has never been set.\n",
+  }),
+  index_variation_options: zIndexVariationOptions,
+})
+
+export const zIndexableFieldsWritable = z.object({
+  id: z.uuid().register(z.globalRegistry, {
+    description: "A unique identifier of the indexable fields.",
+  }),
+  type: zIndexableFieldsType,
+  attributes: zIndexableFieldsAttributesWritable,
+  meta: zIndexableFieldsMeta,
+})
+
+export const zListIndexableFieldsResponseWritable = z.object({
+  data: z.array(zIndexableFieldsWritable),
+})
+
+export const zIndexableFieldsResponseWritable = z.object({
+  data: zIndexableFieldsWritable,
+})
 
 /**
  * Included is an array of resources that are included in the response.

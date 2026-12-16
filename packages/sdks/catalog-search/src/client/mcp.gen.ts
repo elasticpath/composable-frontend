@@ -11,6 +11,7 @@ import {
   withSharedSchemaIds,
 } from "./mcp-support.gen"
 import {
+  bulkSearchOverrides,
   createIndexableFields,
   createSearchProfile,
   createSearchRule,
@@ -57,6 +58,7 @@ import {
   updateSynonymSet,
 } from "./sdk.gen"
 import {
+  zBulkSearchOverridesBody,
   zCreateIndexableFieldsBody,
   zCreateSearchProfileBody,
   zCreateSearchRuleBody,
@@ -453,7 +455,7 @@ export const createIndexableFieldsTool = (options?: ToolOptions) => {
     config: {
       title: "Create indexable fields",
       description:
-        "Creates the indexable fields that extend the search index: custom fields from product extension templates or shopper and admin attributes, overrides that make core fields sortable or facetable, and index-wide stem, token separator and symbol settings. Reindex the catalog releases afterwards for the change to apply. It returns 409 while a reindex is queued or running.",
+        "Creates the indexable fields that extend the search index: custom fields from product extension templates or shopper and admin attributes, overrides that make core fields sortable or facetable, index-wide stem, token separator and symbol settings, and whether category slugs and variation options are indexed. Reindex the catalog releases afterwards for the change to apply. It returns 409 while a reindex is queued or running.",
       inputSchema: createIndexableFieldsInput,
       annotations: {
         readOnlyHint: false,
@@ -503,7 +505,7 @@ export const deleteIndexableFieldsTool = (options?: ToolOptions) => {
     config: {
       title: "Delete indexable fields",
       description:
-        "Deletes an indexable fields configuration by ID, removing its custom fields and settings from the search index definition. Reindex the catalog releases afterwards for the change to apply. It returns 403 for organization-owned fields and 409 while a reindex is queued or running.",
+        "Deletes an indexable fields configuration by ID, removing its custom fields and settings from the search index definition. A store then uses its organization's indexable fields. Reindex the catalog releases afterwards for the change to apply. It returns 403 for organization-owned fields, and 409 while a reindex is queued or running or when a search profile or search rule uses a field that would stop being indexed or sortable.",
       inputSchema: deleteIndexableFieldsInput,
       annotations: {
         readOnlyHint: false,
@@ -604,7 +606,7 @@ export const updateIndexableFieldsTool = (options?: ToolOptions) => {
     config: {
       title: "Update indexable fields",
       description:
-        "Updates an indexable fields configuration by ID: its custom fields, core field overrides and index-wide stem, token separator and symbol settings. The ID in the body must match the ID in the path. Reindex the catalog releases afterwards for the change to apply. It returns 403 for organization-owned fields and 409 while a reindex is running.",
+        "Updates an indexable fields configuration by ID: its custom fields, core field overrides, index-wide text settings, and whether category slugs and variation options are indexed. A fields list replaces the stored one, so send every field to keep. The ID in the body must match the ID in the path. Reindex the catalog releases afterwards for the change to apply. It returns 403 for organization-owned fields, and 409 while a reindex is running or when a search profile or search rule uses a field that would stop being indexed or sortable.",
       inputSchema: updateIndexableFieldsInput,
       annotations: {
         readOnlyHint: false,
@@ -1539,7 +1541,7 @@ const deleteSearchOverrideInput = z
 /**
  * Delete search override
  *
- * Remove the search override for a product. The search override no longer shows on search hits. Search keeps matching the last search values until the product is next indexed.
+ * Remove the search override for a product. It no longer shows on search hits. Search keeps matching the last values from this override until the product is next indexed. When an organisation deletes a field the store has not set, shoppers in that organisation's stores match the product's catalog value.
  */
 export const deleteSearchOverrideTool = (options?: ToolOptions) => {
   const handler: ToolCallback<typeof deleteSearchOverrideInput> = (args, ctx) =>
@@ -1603,7 +1605,7 @@ export const getSearchOverrideTool = (options?: ToolOptions) => {
     config: {
       title: "Get search override",
       description:
-        "Gets the search override for one product: the field values search uses in place of the product's own, and which of those fields are private. Returns 404 when the product has no override or its override was deleted.",
+        "Gets the search override for one product: the field values search uses in place of the product's own, which of them are private, and the catalogs whose search leaves the product out. For a store, it includes values its organization set, and each field's owner says which set it. Returns 404 when neither has an override for the product.",
       inputSchema: getSearchOverrideInput,
       annotations: {
         readOnlyHint: true,
@@ -1639,7 +1641,7 @@ const updateSearchOverrideInput = withSharedSchemaIds(
  *
  * Create or update the search override for one product. Send `fields` to set values, `cleared` to remove fields, or both. Fields you leave out stay unchanged. The first request creates the override.
  *
- * A name is a core product field, or a field configured for the tenant. A pattern such as `price.*.amount` is not a name. The value must match the field type. `admin_attributes` fields must be private. An invalid name or value is a validation error, `meta.field` names it, and nothing is stored. An `expires_at` in the past is stored and is not applied. `persist_across_releases` false keeps the override on releases that already have a search index, including a reindex or migration rebuild of those releases, and leaves it off a release created later. Omit it, or send true, and the override is written onto later releases as well. An omitted value reads back as true.
+ * A name is a core product field, or a field configured for the tenant. A pattern such as `price.*.amount` is not a name. The value must match the field type. `admin_attributes` fields must be private. An invalid name or value is a validation error, `meta.field` names it, and nothing is stored. An `applies_to_releases_created_until` in the past is stored and returned. A release requested at or before that instant receives the override, including on a later rebuild. A release requested after it shows the catalog value. List, GET, and update compare that instant with the current time to choose the field owner that is shown and to match a list filter on the name. `persist_across_releases` false keeps the override on releases that already have a search index, including a reindex or migration rebuild of those releases, and leaves it off a release created later. Omit it, or send true, and the override is written onto later releases as well. An omitted value reads back as true. `omitted_catalog_ids` names catalogs whose search indexes omit the product. Leave it out to keep the stored list. An empty array clears that list and does not put the product back into a search index that already omitted it. On a store list, GET, or update, `meta.organisation_omits_all_catalogs` is true while the organisation has omitted the product from every catalog, whatever the date on that override. It is absent when that override names a catalog or is not set. A store update cannot set it, and the store's `omitted_catalog_ids` stays the list the store stored.
  *
  */
 export const updateSearchOverrideTool = (options?: ToolOptions) => {
@@ -1657,7 +1659,7 @@ export const updateSearchOverrideTool = (options?: ToolOptions) => {
     config: {
       title: "Create or update search override",
       description:
-        "Creates or updates the search override for one product, which sets field values that search uses in place of the product's own. Send fields to set values, cleared to remove fields, or both; a request with neither returns 400. Fields left out stay unchanged. Each name must be a core product field or one of the store's indexable fields, admin_attributes fields must be private, and each value must match its field type. Otherwise it returns 400 with meta.field naming the field, and nothing is stored. Search picks up the change shortly after.",
+        "Creates or updates the search override for one product, which sets field values that search uses in place of the product's own. Send fields to set values, cleared to remove them, or omitted_catalog_ids to leave the product out of those catalogs' search; a request with none returns 400. Fields left out stay unchanged. Each name must be a core product field or one of the store's indexable fields, admin_attributes fields must be private, and each value must match its field type. Otherwise it returns 400 with meta.field naming the field, and nothing is stored.",
       inputSchema: updateSearchOverrideInput,
       annotations: {
         readOnlyHint: false,
@@ -1670,6 +1672,61 @@ export const updateSearchOverrideTool = (options?: ToolOptions) => {
           id: "catalog_search.updateSearchOverride",
           method: "PUT",
           path: "/pcm/catalogs/search/overrides/{product_id}",
+          risk: "update" as const,
+        },
+      },
+    },
+    handler,
+  }
+}
+
+const bulkSearchOverridesInput = withSharedSchemaIds(
+  "catalog_search",
+  z
+    .object({
+      body: loose(zBulkSearchOverridesBody),
+    })
+    .strict(),
+)
+
+/**
+ * Create or update search overrides in bulk
+ *
+ * Create or update the search overrides of several products in one request. Each entry in `data` is one product: its `id` and the same `attributes` as a single update. Each product is written on its own, with the same rules as a single update. Fields you leave out stay unchanged. Leave out `applies_to_releases_created_until` and the stored instant is removed. Leave out `persist_across_releases` and it reads back as true. Leave out `omitted_catalog_ids` to keep the stored list.
+ *
+ * A well-formed request returns 200 even when some products fail. `results` has one entry per product, in request order. A stored product returns its `id` and `status` `success`. Use GET to read the stored override. A product that fails returns `status` `failed`, the `attributes` you sent, and an `error`. A failed product is not stored, and it does not stop the other products. Shoppers see a stored override once search catches up; the response does not wait for that.
+ *
+ * Send from 1 to 100 products, each product `id` once. An empty `data`, more than 100 products, or the same product `id` twice returns 400, and no product is stored.
+ *
+ */
+export const bulkSearchOverridesTool = (options?: ToolOptions) => {
+  const handler: ToolCallback<typeof bulkSearchOverridesInput> = (args, ctx) =>
+    toToolResult(
+      bulkSearchOverrides({
+        ...args,
+        client: options?.client,
+        signal: ctx.mcpReq.signal,
+        throwOnError: false,
+      }),
+    )
+  return {
+    name: "catalog_search_bulk_search_overrides" as const,
+    config: {
+      title: "Create or update search overrides in bulk",
+      description:
+        "Creates or updates the search overrides of 1 to 100 products in one request, with the same rules for each product as a single update. Products are stored one by one, so some can fail while others succeed. Such a request still returns 200: read the status of each result, and the error of each failed one. Leaving out applies_to_releases_created_until removes the stored date, and leaving out persist_across_releases resets it to true. An empty list, more than 100 products or a repeated product ID returns 400 and stores nothing.",
+      inputSchema: bulkSearchOverridesInput,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+      _meta: {
+        "com.elasticpath/operation": {
+          id: "catalog_search.bulkSearchOverrides",
+          method: "POST",
+          path: "/pcm/catalogs/search/overrides/bulk",
           risk: "update" as const,
         },
       },
@@ -2313,6 +2370,7 @@ export const tools = (options?: ToolOptions): Array<Tool> => [
   deleteSearchOverrideTool(options),
   getSearchOverrideTool(options),
   updateSearchOverrideTool(options),
+  bulkSearchOverridesTool(options),
   listSearchRuleGroupsTool(options),
   createSearchRuleGroupTool(options),
   deleteSearchRuleGroupTool(options),

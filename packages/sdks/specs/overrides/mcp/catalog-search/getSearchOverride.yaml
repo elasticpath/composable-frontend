@@ -1,4 +1,6 @@
 x-mcp-description: >-
   Gets the search override for one product: the field values search uses in
-  place of the product's own, and which of those fields are private. Returns
-  404 when the product has no override or its override was deleted.
+  place of the product's own, which of them are private, and the catalogs whose
+  search leaves the product out. For a store, it includes values its
+  organization set, and each field's owner says which set it. Returns 404 when
+  neither has an override for the product.
