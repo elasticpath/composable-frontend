@@ -54,7 +54,8 @@ export function mergeFacetableField(
 function asWritableField(
   field: IndexableField | IndexableFieldRequest,
 ): IndexableFieldRequest {
-  const { type: _serverDerivedType, ...writable } = field as IndexableField
+  const { search_name: _readOnlySearchName, ...writable } =
+    field as IndexableField
   return writable
 }
 

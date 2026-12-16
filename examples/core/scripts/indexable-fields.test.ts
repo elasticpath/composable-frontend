@@ -12,6 +12,7 @@ const registered = {
   fields: [
     {
       name: "extensions.products(test3).test",
+      search_name: "extensions.products(test3).test",
       type: "string",
       facetable: false,
       sortable: false,
@@ -19,12 +20,15 @@ const registered = {
     },
     {
       name: "extensions.products(general).subtitle",
+      search_name: "extensions.products(general).subtitle",
       type: "string",
       facetable: false,
       sortable: false,
       locale: "en",
     },
   ],
+  categories_include_slugs: false,
+  index_variation_options: { parent_products: false, child_products: false },
 } satisfies IndexableFields["attributes"]
 
 function resource(
@@ -57,18 +61,41 @@ describe("mergeFacetableField", () => {
 
     expect(attributes.fields?.[0]).toEqual({
       name: "extensions.products(test3).test",
+      type: "string",
       facetable: false,
       sortable: false,
       locale: "en",
     })
   })
 
-  test("drops the server-derived type, which the write does not accept", () => {
+  test("drops the read-only search name", () => {
     const { attributes } = mergeFacetableField(registered, RANGE)
 
     for (const field of attributes.fields ?? []) {
-      expect(field).not.toHaveProperty("type")
+      expect(field).not.toHaveProperty("search_name")
     }
+  })
+
+  test("keeps the type of a JSON child field, which the write requires", () => {
+    const jsonChildField = "extensions.products(details).attributes.Odor/Scent"
+    const { attributes } = mergeFacetableField(
+      {
+        ...registered,
+        fields: [
+          {
+            name: jsonChildField,
+            search_name: "extensions.products(details).attributes.Odor_Scent",
+            type: "int32",
+          },
+        ],
+      },
+      RANGE,
+    )
+
+    expect(attributes.fields?.[0]).toEqual({
+      name: jsonChildField,
+      type: "int32",
+    })
   })
 
   test("keeps the index-wide settings and core field overrides", () => {
@@ -79,6 +106,11 @@ describe("mergeFacetableField", () => {
         token_separators: ["-"],
         symbols_to_index: ["+"],
         core_field_overrides: [{ name: "name", sortable: true }],
+        categories_include_slugs: true,
+        index_variation_options: {
+          parent_products: true,
+          child_products: false,
+        },
       },
       RANGE,
     )
@@ -88,6 +120,11 @@ describe("mergeFacetableField", () => {
       token_separators: ["-"],
       symbols_to_index: ["+"],
       core_field_overrides: [{ name: "name", sortable: true }],
+      categories_include_slugs: true,
+      index_variation_options: {
+        parent_products: true,
+        child_products: false,
+      },
     })
   })
 
@@ -101,6 +138,7 @@ describe("mergeFacetableField", () => {
     expect(attributes.fields).toHaveLength(2)
     expect(attributes.fields?.[1]).toEqual({
       name: "extensions.products(general).subtitle",
+      type: "string",
       facetable: true,
       sortable: false,
       locale: "en",
