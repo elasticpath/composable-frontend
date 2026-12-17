@@ -191,10 +191,6 @@ describe("share store", () => {
     sdk.listCustomApiEntries.mockResolvedValue({
       data: { data: [apiEntry("e1")] },
     })
-    sdk.listCustomApiEntries.mockResolvedValueOnce({
-      data: { data: [apiEntry("e1")] },
-    })
-    sdk.listCustomApiEntries.mockResolvedValueOnce({ data: { data: [] } })
 
     const entries = await (await store()).list("eq(account_id,account-1)")
 
