@@ -55,6 +55,7 @@ export class ListReadError extends Error {
   readonly status: number
   readonly body: unknown
   readonly offset: number
+  readonly filter: string | undefined
   readonly cause?: unknown
 
   constructor(
@@ -64,6 +65,7 @@ export class ListReadError extends Error {
       status: number
       body: unknown
       offset: number
+      filter?: string
       cause?: unknown
     },
   ) {
@@ -72,6 +74,7 @@ export class ListReadError extends Error {
     this.status = init.status
     this.body = init.body
     this.offset = init.offset
+    this.filter = init.filter
     if (init.cause !== undefined) {
       this.cause = init.cause
     }

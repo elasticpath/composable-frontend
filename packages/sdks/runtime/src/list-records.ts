@@ -50,6 +50,18 @@ const ERRORS_RETURNED_WITH_THEIR_RESPONSE = {
   throwOnError: false,
 }
 
+type SortField = "id" | "created_at"
+
+type UntypedRecord =
+  | {
+      id?: unknown
+      created_at?: unknown
+      meta?: { created_at?: unknown; timestamps?: { created_at?: unknown } }
+    }
+  | undefined
+
+type PageRequest = { offset: number; filter: string | undefined }
+
 type UntypedOptions = { query?: Record<string, unknown> }
 
 type UntypedPage = {
@@ -95,40 +107,147 @@ async function call(
 }
 
 function readError(
-  offset: number,
-  isFirstPage: boolean,
+  { offset, filter }: PageRequest,
   { data, error, response }: UntypedResult,
 ): ListReadError {
   const status = response?.status ?? 0
   const at = `page[offset] ${offset}`
+  const failed = { reason: "request_failed", status, offset, filter } as const
 
   if (error === undefined) {
     return new ListReadError(`The response at ${at} has no data array.`, {
-      reason: "request_failed",
-      status,
+      ...failed,
       body: data,
-      offset,
     })
-  }
-  if (status === 400 && !isFirstPage) {
-    return new ListReadError(
-      `The API refused ${at}, so the rest of the list was not read.`,
-      { reason: "offset_limit", status, body: error, offset },
-    )
   }
   if (error instanceof Error) {
     return new ListReadError(`The request for ${at} failed. ${error.message}`, {
-      reason: "request_failed",
-      status,
+      ...failed,
       body: undefined,
-      offset,
       cause: error,
     })
   }
   return new ListReadError(
     `The request for ${at} failed with status ${status}.`,
-    { reason: "request_failed", status, body: error, offset },
+    { ...failed, body: error },
   )
+}
+
+function offsetLimitError(
+  { offset, filter }: PageRequest,
+  { data, error, response }: UntypedResult,
+  explanation: string,
+): ListReadError {
+  return new ListReadError(
+    `The API refused a page[offset] above its limit, so the rest of the list was not read. ${explanation}`,
+    {
+      reason: "offset_limit",
+      status: response?.status ?? 0,
+      body: error ?? data,
+      offset,
+      filter,
+    },
+  )
+}
+
+function sortFieldToContinueBy(sort: unknown): SortField | undefined {
+  return sort === "id" || sort === "created_at" ? sort : undefined
+}
+
+function textOrUndefined(value: unknown): string | undefined {
+  return typeof value === "string" && value !== "" ? value : undefined
+}
+
+function sortValue(
+  record: UntypedRecord,
+  field: SortField,
+): string | undefined {
+  return textOrUndefined(
+    field === "id"
+      ? record?.id
+      : record?.created_at ??
+          record?.meta?.created_at ??
+          record?.meta?.timestamps?.created_at,
+  )
+}
+
+const TIME = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)$/
+
+function timeWithEveryFractionDigit(time: string): string | undefined {
+  const [, seconds, fraction = "", zone] = TIME.exec(time) ?? []
+  const milliseconds = Date.parse(`${seconds}${zone}`)
+  return Number.isNaN(milliseconds)
+    ? undefined
+    : `${new Date(milliseconds).toISOString()} ${fraction.replace(/0+$/, "")}`
+}
+
+function createPosition(field: SortField) {
+  let startRank: string | undefined
+  let boundaryRank: string | undefined
+  let lastRank: string | undefined
+  let lastValue: string | undefined
+  let lastId: string | undefined
+  let idsAtLastRank = new Set<string>()
+  let idThatMustComeBack: string | undefined
+  let problem: string | undefined
+
+  function isNew(record: UntypedRecord): boolean {
+    const id = textOrUndefined(record?.id)
+    const value = sortValue(record, field)
+    const rank =
+      value && field === "created_at"
+        ? timeWithEveryFractionDigit(value)
+        : value
+
+    if (id === undefined) {
+      problem ??= "A record has no id."
+      return true
+    }
+    if (rank === undefined) {
+      problem ??= `A record has no ${field} that can be compared.`
+      return true
+    }
+    if (lastRank !== undefined && rank < lastRank) {
+      problem ??= `The records are not in ascending order of ${field}. The service can ignore the sort or the filter.`
+      return true
+    }
+    if (rank !== lastRank) {
+      problem ??= recordThatDidNotComeBack()
+      idsAtLastRank = new Set()
+    }
+
+    startRank ??= rank
+    lastRank = rank
+    lastValue = value
+    lastId = id
+    if (id === idThatMustComeBack) idThatMustComeBack = undefined
+    if (rank === boundaryRank && idsAtLastRank.has(id)) return false
+    idsAtLastRank.add(id)
+    return true
+  }
+
+  function recordThatDidNotComeBack(): string | undefined {
+    return idThatMustComeBack === undefined
+      ? undefined
+      : "The last record before the limit did not come back after it."
+  }
+
+  return {
+    newRecords: (records: unknown[]) =>
+      (records as UntypedRecord[]).filter(isNew),
+    problemSoFar: () => problem,
+    problemAtEnd: () => problem ?? recordThatDidNotComeBack(),
+    problemWithContinuing: () =>
+      problem ??
+      (lastRank === startRank
+        ? `The first and last records before the limit have the same ${field}, so the read cannot move forward.`
+        : undefined),
+    continueFromLastRecord(): string {
+      startRank = boundaryRank = lastRank
+      idThatMustComeBack = lastId
+      return `ge(${field},${lastValue})`
+    },
+  }
 }
 
 async function* readPages(
@@ -140,7 +259,14 @@ async function* readPages(
     throw new RangeError(`page[limit] must be 1 or more. Received ${limit}.`)
   }
 
-  let offset = Number(options.query?.["page[offset]"] ?? 0)
+  const callerFilter = textOrUndefined(options.query?.filter)
+  const sortField = sortFieldToContinueBy(options.query?.sort)
+  const position = sortField && createPosition(sortField)
+  let request: PageRequest = {
+    offset: Number(options.query?.["page[offset]"] ?? 0),
+    filter: callerFilter,
+  }
+  let hasContinued = false
   let previousRecords: string | undefined
 
   while (true) {
@@ -149,23 +275,56 @@ async function* readPages(
       ...ERRORS_RETURNED_WITH_THEIR_RESPONSE,
       query: {
         ...options.query,
+        ...(hasContinued ? { filter: request.filter } : {}),
         "page[limit]": limit,
-        "page[offset]": offset,
+        "page[offset]": request.offset,
       },
     })
     const page = result.data
+
     if (result.error !== undefined || !hasRecords(page)) {
-      throw readError(offset, previousRecords === undefined, result)
+      const isFirstPage = previousRecords === undefined
+      if (result.response?.status !== 400 || (isFirstPage && !hasContinued)) {
+        throw readError(request, result)
+      }
+      if (isFirstPage) {
+        const explanation = `It also refused the filter ${request.filter}, which asks for the rest.`
+        throw offsetLimitError(request, result, explanation)
+      }
+      if (!position) {
+        const explanation =
+          "If the list supports it, sort by id or created_at to read past the limit."
+        throw offsetLimitError(request, result, explanation)
+      }
+      const problem = position.problemWithContinuing()
+      if (problem) throw offsetLimitError(request, result, problem)
+
+      const rest = position.continueFromLastRecord()
+      request = {
+        offset: 0,
+        filter: callerFilter ? `${callerFilter}:${rest}` : rest,
+      }
+      hasContinued = true
+      previousRecords = undefined
+      continue
     }
 
     const records = recordsInAnyOrder(page)
-    if (page.data.length === 0 || records === previousRecords) return
+    const isPastTheEnd = page.data.length === 0 || records === previousRecords
+    const data = isPastTheEnd
+      ? []
+      : position?.newRecords(page.data) ?? page.data
+    const nextOffset = request.offset + page.data.length
+    const isEnd = isPastTheEnd || nextOffset >= exactTotal(page)
+    if (position && hasContinued) {
+      const problem = isEnd ? position.problemAtEnd() : position.problemSoFar()
+      if (problem) throw offsetLimitError(request, result, problem)
+    }
 
+    if (data.length > 0) yield { ...page, data }
+    if (isEnd) return
     previousRecords = records
-    offset += page.data.length
-    const total = exactTotal(page)
-    yield page
-    if (offset >= total) return
+    request = { ...request, offset: nextOffset }
   }
 }
 

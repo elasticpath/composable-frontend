@@ -175,19 +175,38 @@ for await (const page of iteratePages(getByContextAllProducts, {
 - `iteratePages` does not give an empty page. An empty list gives no pages.
 - If the operation has no `page[offset]` parameter, or its `data` is not an array, TypeScript reports an error.
 - `throwOnError` is not an option of these functions. A failed read always throws.
-- If a record is added or deleted during the read, the loop can repeat or miss a record. If the list supports `sort: "created_at"`, that order makes this less likely.
 
 If a page cannot be read, the loop throws a `ListReadError`. The records that you already received are correct, but the list is not complete.
 
-| Property | Value                                                                         |
-| -------- | ----------------------------------------------------------------------------- |
-| `reason` | `request_failed` or `offset_limit`                                            |
-| `status` | The response status, or `0` if there was no response                          |
-| `body`   | The response body, for example the `errors` of the API                        |
-| `offset` | The `page[offset]` of the page that failed. You can start a new read from it. |
-| `cause`  | The original error, for example a network error or a `TokenRequestError`      |
+| Property | Value                                                                    |
+| -------- | ------------------------------------------------------------------------ |
+| `reason` | `request_failed` or `offset_limit`                                       |
+| `status` | The response status, or `0` if there was no response                     |
+| `body`   | The response body, for example the `errors` of the API                   |
+| `offset` | The `page[offset]` of the page that failed                               |
+| `filter` | The `filter` of the page that failed                                     |
+| `cause`  | The original error, for example a network error or a `TokenRequestError` |
 
-The API refuses a `page[offset]` above a limit with a 400 response. The limit is a setting of the store, and the default is 10,000. If a page after the first page gets a 400 response, `reason` is `offset_limit`. To read such a list, use a `filter` that makes it shorter.
+If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` and `filter` in `query` to the values from the error. If the loop was past the offset limit, the new read can repeat some records that you already received.
+
+### Read past the offset limit
+
+The API refuses a `page[offset]` above a limit with a 400 response. The limit is a setting of the store, and the default is 10,000. To read a longer list, set `sort` to `id` or `created_at`, if the list supports it.
+
+When the API refuses an offset, the loop starts again at offset 0 with a filter that asks for the records from the last one onward. It adds this filter to your `filter`, and it leaves out the records that it already gave. In these pages, `meta.results.total` counts only the records that match both filters.
+
+In these cases the loop cannot continue, and `reason` is `offset_limit`:
+
+- The `sort` is not `id` or `created_at`. A descending order, for example `-created_at`, does not work.
+- The records did not come in ascending order. Some services ignore a `sort` that they do not support.
+- The first and last records before the limit have the same `created_at`.
+- A record has no `id`, or no value for the `sort`.
+- The API refuses or ignores the added filter.
+- The last record before the limit does not come back, for example because it was deleted.
+
+The `message` of the error gives the case. To read such a list, use a `filter` that makes it shorter.
+
+If a record is added or deleted during the read, the loop can still repeat or miss a record. The order `created_at` makes this less likely.
 
 ## Carts
 
