@@ -64,9 +64,7 @@ A list operation returns one page of records. `iterateRecords` reads all the pag
 ```ts
 import { getRulePromotions, iterateRecords } from "@epcc-sdk/rule-promotions"
 
-for await (const promotion of iterateRecords(getRulePromotions, {
-  client,
-})) {
+for await (const promotion of iterateRecords(getRulePromotions, { client })) {
   console.log(promotion.id, promotion.name)
 }
 ```

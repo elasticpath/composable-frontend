@@ -118,11 +118,11 @@ If a page cannot be read, the loop throws a `ListReadError`. The records that yo
 | `filter` | The `filter` of the page that failed                   |
 | `cause`  | The original error, for example a network error        |
 
-If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` and `filter` in `query` to the values from the error.
+If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` in `query` to the value from the error. If the operation has a `filter` parameter, set `filter` to the value from the error too.
 
 ### Read past the offset limit
 
-The API refuses a `page[offset]` above a limit with a 400 response. The limit is a setting of the store, and the default is 10,000. The API does not document a `sort` by `id` or `created_at` for the lists of this package. If a list has more records than the limit, the loop throws a `ListReadError` with `reason` set to `offset_limit`. The records that the loop gave before the error are correct. To read such a list, set a `filter` that makes each read shorter, and read the parts one after the other.
+The API refuses a `page[offset]` above a limit with a 400 response. The limit is a setting of the store, and the default is 10,000. The API does not document a `sort` by `id` or `created_at` for the lists of this package. If a list has more records than the limit, the loop throws a `ListReadError` with `reason` set to `offset_limit`. The records that the loop gave before the error are correct. If the list has a `filter` parameter, set a `filter` that makes each read shorter, and read the parts one after the other. A list with no `filter` parameter cannot be read past the limit.
 
 If a record is added or deleted during the read, the loop can repeat or miss a record.
 

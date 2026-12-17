@@ -100,7 +100,7 @@ If a page cannot be read, the loop throws a `ListReadError`. The records that yo
 | `filter` | The `filter` of the page that failed                   |
 | `cause`  | The original error, for example a network error        |
 
-If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` and `filter` in `query` to the values from the error.
+If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` and `filter` in `query` to the values from the error. If the loop was past the offset limit, the new read can repeat some records that you already received.
 
 ### Read past the offset limit
 

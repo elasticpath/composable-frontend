@@ -109,13 +109,13 @@ If a page cannot be read, the loop throws a `ListReadError`. The records that yo
 | `filter` | The `filter` of the page that failed                   |
 | `cause`  | The original error, for example a network error        |
 
-If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` and `filter` in `query` to the values from the error.
+If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` in `query` to the value from the error. If the operation has a `filter` parameter, set `filter` to the value from the error too. If the loop was past the offset limit, the new read can repeat some records that you already received.
 
 ### Read past the offset limit
 
-The API refuses a `page[offset]` above a limit with a 400 response. The limit is a setting of the store, and the default is 10,000. `getV2AuthenticationRealmsRealmIdUserAuthenticationInfo` accepts a `sort` by `id` or `created_at`. For these lists, set `sort` to `id` or `created_at` and the loop continues past the limit. When the API refuses an offset, the loop starts again at offset 0 with a filter that asks for the records from the last one onward. It adds this filter to your `filter`, and it leaves out the records that it already gave.
+The API refuses a `page[offset]` above a limit with a 400 response. The limit is a setting of the store, and the default is 10,000. `getV2AuthenticationRealmsRealmIdUserAuthenticationInfo` accepts a `sort` by `id` or `created_at`. For this list, set `sort` to `id` or `created_at` and the loop continues past the limit. When the API refuses an offset, the loop starts again at offset 0 with a filter that asks for the records from the last one onward. It adds this filter to your `filter`, and it leaves out the records that it already gave.
 
-For any other list, the loop throws a `ListReadError` with `reason` set to `offset_limit`. This also happens when the `sort` is descending, when the list ignores the `sort`, and when the first and last records before the limit have the same `created_at`. The `message` of the error gives the case. To read such a list, set a `filter` that makes each read shorter.
+For any other list, the loop throws a `ListReadError` with `reason` set to `offset_limit`. This also happens when the `sort` is descending, when the list ignores the `sort`, and when the first and last records before the limit have the same `created_at`. The `message` of the error gives the case. If the list has a `filter` parameter, set a `filter` that makes each read shorter. A list with no `filter` parameter cannot be read past the limit.
 
 If a record is added or deleted during the read, the loop can repeat or miss a record. The order `created_at` makes this less likely.
 

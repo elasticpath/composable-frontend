@@ -78,9 +78,7 @@ A list operation returns one page of records. `iterateRecords` reads all the pag
 ```ts
 import { getAllFiles, iterateRecords } from "@epcc-sdk/sdks-files"
 
-for await (const file of iterateRecords(getAllFiles, {
-  client,
-})) {
+for await (const file of iterateRecords(getAllFiles, { client })) {
   console.log(file.id, file.file_name)
 }
 ```
@@ -119,7 +117,7 @@ If `reason` is `request_failed`, you can start a new read from the page that fai
 
 ### Read past the offset limit
 
-The API refuses a `page[offset]` above a limit with a 400 response. The limit is a setting of the store, and the default is 10,000. The API does not document a `sort` by `id` or `created_at` for the lists of this package. If a list has more records than the limit, the loop throws a `ListReadError` with `reason` set to `offset_limit`. The records that the loop gave before the error are correct. To read such a list, set a `filter` that makes each read shorter, and read the parts one after the other.
+The API refuses a `page[offset]` above a limit with a 400 response. The limit is a setting of the store, and the default is 10,000. The API does not document a `sort` by `id` or `created_at` for `getAllFiles`. If the list has more records than the limit, the loop throws a `ListReadError` with `reason` set to `offset_limit`. The records that the loop gave before the error are correct. To read the list, set a `filter` that makes each read shorter, and read the parts one after the other.
 
 If a record is added or deleted during the read, the loop can repeat or miss a record.
 

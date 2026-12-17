@@ -62,9 +62,7 @@ A list operation returns one page of records. `iterateRecords` reads all the pag
 ```ts
 import { getPricebooks, iterateRecords } from "@epcc-sdk/sdks-pricebooks"
 
-for await (const pricebook of iterateRecords(getPricebooks, {
-  client,
-})) {
+for await (const pricebook of iterateRecords(getPricebooks, { client })) {
   console.log(pricebook.id, pricebook.attributes?.name)
 }
 ```

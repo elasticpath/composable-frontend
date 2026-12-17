@@ -62,9 +62,7 @@ A list operation returns one page of records. `iterateRecords` reads all the pag
 ```ts
 import { getErasureRequests, iterateRecords } from "@epcc-sdk/personal-data"
 
-for await (const request of iterateRecords(getErasureRequests, {
-  client,
-})) {
+for await (const request of iterateRecords(getErasureRequests, { client })) {
   console.log(request.id, request.type)
 }
 ```

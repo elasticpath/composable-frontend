@@ -187,7 +187,7 @@ If a page cannot be read, the loop throws a `ListReadError`. The records that yo
 | `filter` | The `filter` of the page that failed                                     |
 | `cause`  | The original error, for example a network error or a `TokenRequestError` |
 
-If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` and `filter` in `query` to the values from the error. If the loop was past the offset limit, the new read can repeat some records that you already received.
+If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` in `query` to the value from the error. If the operation has a `filter` parameter, set `filter` to the value from the error too. `getAllCurrencies` types `page[offset]` as a string, so convert the value with `String(error.offset)`. If the loop was past the offset limit, the new read can repeat some records that you already received.
 
 ### Read past the offset limit
 
@@ -204,7 +204,7 @@ In these cases the loop cannot continue, and `reason` is `offset_limit`:
 - The API refuses or ignores the added filter.
 - The last record before the limit does not come back, for example because it was deleted.
 
-The `message` of the error gives the case. To read such a list, use a `filter` that makes it shorter.
+The `message` of the error gives the case. If the list has a `filter` parameter, use a `filter` that makes the list shorter. A list with no `filter` parameter cannot be read past the limit.
 
 If a record is added or deleted during the read, the loop can still repeat or miss a record. The order `created_at` makes this less likely.
 
