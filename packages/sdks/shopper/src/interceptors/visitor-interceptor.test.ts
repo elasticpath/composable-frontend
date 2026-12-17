@@ -5,6 +5,7 @@ import {
   createVisitorInterceptor,
   getByContextAllProducts,
 } from "../index"
+import type { Visitor } from "../index"
 import { productListFromTheSpec } from "../test/fixtures"
 import { json, stubFetch } from "../test/stub-fetch"
 
@@ -41,10 +42,10 @@ describe("createVisitorInterceptor on a client built with createClient", () => {
   })
 
   it("asks a visitor function for the visitor again on every call", async () => {
-    const visitors = [
+    const visitors: Visitor[] = [
       { kind: "lasting", id, purposes: ["analytics"] },
       { kind: "objected" },
-    ] as const
+    ]
     let calls = 0
     const { client, requests } = clientWithVisitor(
       async () => visitors[calls++]!,

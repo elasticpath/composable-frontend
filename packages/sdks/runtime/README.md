@@ -1,6 +1,6 @@
 # @epcc-sdk/sdks-runtime
 
-Authentication and retries for the generated Elastic Path SDK packages. A generated package calls the API, but it does not get access tokens and it does not send a failed request again. This package does both. It works in Node and in a browser, with any generated client.
+Authentication, retries and whole-list reads for the generated Elastic Path SDK packages. A generated package calls the API, but it does not get access tokens, it does not send a failed request again, and it returns a list one page at a time. This package does these three tasks. It works in Node and in a browser, with any generated client.
 
 Each API client package, for example `@epcc-sdk/sdks-pricebooks`, uses this package in its `create*Client` factory and exports its parts. Use this package directly only for a client that does not have a factory.
 
@@ -63,6 +63,7 @@ These options change the default behavior:
 | Token source    | `createTokenSource`. It keeps the token and gets a new one before expiry. |
 | Client adapters | `createAuthCallback`, `createAuthenticatedFetch`                          |
 | Retry           | `createRetryFetch`, also in the `./retry` export without the token code   |
+| Lists           | `iterateRecords`, `iteratePages`                                          |
 
 To make a client from the parts, use both adapters from one token source:
 
@@ -156,6 +157,55 @@ const provider = clientCredentialsProvider({
   mapError: (failure) => new AuthenticationError(failure.message),
 })
 ```
+
+## Read a whole list
+
+A list operation returns one page of records. `iterateRecords` reads all the pages and gives one record at a time. The first argument is the list operation. The second argument is its options.
+
+```ts
+import { getCustomerOrders } from "@epcc-sdk/sdks-shopper"
+import { iterateRecords } from "@epcc-sdk/sdks-runtime"
+
+for await (const order of iterateRecords(getCustomerOrders, {
+  client,
+  query: { sort: "created_at" },
+})) {
+  console.log(order.id)
+}
+```
+
+`iteratePages` gives one response body at a time. Use it when you need `included` or `meta`, or when you write records in batches.
+
+```ts
+import { getByContextAllProducts } from "@epcc-sdk/sdks-shopper"
+import { iteratePages } from "@epcc-sdk/sdks-runtime"
+
+for await (const page of iteratePages(getByContextAllProducts, {
+  client,
+  query: { include: ["main_image"] },
+})) {
+  console.log(page.data, page.included?.main_images)
+}
+```
+
+- Each page is requested when the loop gets to it. `break` stops the requests.
+- `page[limit]` is 100 by default. `page[offset]` is 0 by default. To change them, set them in `query`. A `page[limit]` below 1 throws a `RangeError`.
+- `iteratePages` does not give an empty page. An empty list gives no pages.
+- If the operation has no `page[offset]` parameter, or its `data` is not an array, TypeScript reports an error.
+- `throwOnError` is not an option of these functions. A failed read always throws.
+- If a record is added or deleted during the read, the loop can repeat or miss a record. If the list supports `sort: "created_at"`, that order makes this less likely.
+
+If a page cannot be read, the loop throws a `ListReadError`. The records that you already received are correct, but the list is not complete.
+
+| Property | Value                                                                         |
+| -------- | ----------------------------------------------------------------------------- |
+| `reason` | `request_failed` or `offset_limit`                                            |
+| `status` | The response status, or `0` if there was no response                          |
+| `body`   | The response body, for example the `errors` of the API                        |
+| `offset` | The `page[offset]` of the page that failed. You can start a new read from it. |
+| `cause`  | The original error, for example a network error or a `TokenRequestError`      |
+
+The API refuses a `page[offset]` above a limit with a 400 response. The limit is a setting of the store, and the default is 10,000. If a page after the first page gets a 400 response, `reason` is `offset_limit`. To read such a list, use a `filter` that makes it shorter.
 
 ## Token behavior
 

@@ -19,6 +19,7 @@ export { createShopperClient, configureClient } from "./auth/configure-client"
 export type { AuthOptions, ShopperClientOptions } from "./auth/configure-client"
 
 export {
+  ListReadError,
   TokenRequestError,
   clientCredentialsProvider,
   createAuthCallback,
@@ -27,6 +28,8 @@ export {
   createRetryFetch,
   createTokenSource,
   implicitProvider,
+  iteratePages,
+  iterateRecords,
   localStorageAdapter,
   memoryStorage,
   staticTokenProvider,
@@ -36,6 +39,7 @@ export type {
   ClientCredentialsOptions,
   GrantOptions,
   ImplicitOptions,
+  ListReadReason,
   RetryFetchOptions,
   StorageAdapter,
   TokenProvider,

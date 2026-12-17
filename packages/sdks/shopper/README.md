@@ -142,6 +142,53 @@ Your consent function reads your consent management platform in the browser and 
 
 Elastic Path allows `EP-Visitor-Id`, `EP-Visitor-Consent` and `EP-Analytics` in its CORS preflight response, so a browser can send them.
 
+## Read a whole list
+
+A list operation returns one page of records. `iterateRecords` reads all the pages and gives one record at a time. The first argument is the list operation. The second argument is its options.
+
+```ts
+import { getCustomerOrders, iterateRecords } from "@epcc-sdk/sdks-shopper"
+
+for await (const order of iterateRecords(getCustomerOrders, {
+  client,
+  query: { sort: "created_at" },
+})) {
+  console.log(order.id)
+}
+```
+
+`iteratePages` gives one response body at a time. Use it when you need `included` or `meta`, or when you write records in batches.
+
+```ts
+import { getByContextAllProducts, iteratePages } from "@epcc-sdk/sdks-shopper"
+
+for await (const page of iteratePages(getByContextAllProducts, {
+  client,
+  query: { include: ["main_image"] },
+})) {
+  console.log(page.data, page.included?.main_images)
+}
+```
+
+- Each page is requested when the loop gets to it. `break` stops the requests.
+- `page[limit]` is 100 by default. `page[offset]` is 0 by default. To change them, set them in `query`. A `page[limit]` below 1 throws a `RangeError`.
+- `iteratePages` does not give an empty page. An empty list gives no pages.
+- If the operation has no `page[offset]` parameter, or its `data` is not an array, TypeScript reports an error.
+- `throwOnError` is not an option of these functions. A failed read always throws.
+- If a record is added or deleted during the read, the loop can repeat or miss a record. If the list supports `sort: "created_at"`, that order makes this less likely.
+
+If a page cannot be read, the loop throws a `ListReadError`. The records that you already received are correct, but the list is not complete.
+
+| Property | Value                                                                         |
+| -------- | ----------------------------------------------------------------------------- |
+| `reason` | `request_failed` or `offset_limit`                                            |
+| `status` | The response status, or `0` if there was no response                          |
+| `body`   | The response body, for example the `errors` of the API                        |
+| `offset` | The `page[offset]` of the page that failed. You can start a new read from it. |
+| `cause`  | The original error, for example a network error or a `TokenRequestError`      |
+
+The API refuses a `page[offset]` above a limit with a 400 response. The limit is a setting of the store, and the default is 10,000. If a page after the first page gets a 400 response, `reason` is `offset_limit`. To read such a list, use a `filter` that makes it shorter.
+
 ## Carts
 
 `initializeCart` returns the ID of the cart of the shopper. If the browser has no cart ID in `localStorage`, it makes a cart and stores its ID. `getCartId` reads the stored ID. Both use the exported `client`, so call `configureClient` first.
