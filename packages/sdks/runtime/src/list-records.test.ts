@@ -43,6 +43,17 @@ function pageOf(data: Order[], meta?: OrderPage["meta"]): ListResult {
   }
 }
 
+function nullDataWith(results: {
+  total?: number
+  total_method?: string
+}): ListResult {
+  return {
+    data: { data: null, meta: { results } } as unknown as OrderPage,
+    error: undefined,
+    response: new Response(null, { status: 200 }),
+  }
+}
+
 function listThat(answer: (offset: number, limit: number) => ListResult) {
   const requests: ListOptions[] = []
   const list = async (options?: ListOptions): Promise<ListResult> => {
@@ -204,6 +215,45 @@ describe("reading a list to the end", () => {
     }
 
     expect(requests).toHaveLength(2)
+  })
+
+  it("gives no page when an empty list has null data and an exact total of 0", async () => {
+    const { list, requests } = listThat(() => nullDataWith({ total: 0 }))
+
+    expect(await collect(iteratePages(list))).toEqual([])
+    expect(requests).toHaveLength(1)
+  })
+
+  it("ends at null data when the offset is at the exact total", async () => {
+    const { list } = listThat((offset) =>
+      offset === 0 ? pageOf(orders(2)) : nullDataWith({ total: 2 }),
+    )
+
+    expect(await collect(iterateRecords(list))).toEqual(orders(2))
+  })
+
+  it("ends at an empty page when the caller's first offset is past the exact total", async () => {
+    const { list, offsets } = listThat(() =>
+      pageOf([], { results: { total: 3 } }),
+    )
+
+    const read = await collect(
+      iterateRecords(list, { query: { "page[offset]": 10 } }),
+    )
+
+    expect(read).toEqual([])
+    expect(offsets()).toEqual([10])
+  })
+
+  it("ends at an empty page when the exact total went down during the read", async () => {
+    const { list, offsets } = listThat((offset) =>
+      offset === 0
+        ? pageOf(orders(2), { results: { total: 3 } })
+        : pageOf([], { results: { total: 2 } }),
+    )
+
+    expect(await collect(iterateRecords(list))).toEqual(orders(2))
+    expect(offsets()).toEqual([0, 2])
   })
 
   it("gives no page for an empty list", async () => {
@@ -421,6 +471,58 @@ describe("a read that fails", () => {
       offset: 100,
     })
     expect(error.body).toEqual(body)
+  })
+
+  it.each([
+    ["an empty page", () => pageOf([], { results: { total: 250 } })],
+    ["an empty page with no total", () => pageOf([])],
+    ["a repeated page", () => pageOf(orders(100), { results: { total: 250 } })],
+  ])(
+    "throws when the list ends below its exact total with %s",
+    async (_description, lastPage: () => ListResult) => {
+      const last = lastPage()
+      const { list } = listThat((offset) =>
+        offset === 0 ? pageOf(orders(100), { results: { total: 250 } }) : last,
+      )
+      const { read, error } = await readUntilError(
+        iterateRecords(list, { query: { filter: "eq(status,paid)" } }),
+      )
+
+      expect(read).toEqual(orders(100))
+      expect(error).toBeInstanceOf(ListReadError)
+      expect(error).toMatchObject({
+        reason: "request_failed",
+        status: 200,
+        body: last.data,
+        offset: 100,
+        filter: "eq(status,paid)",
+      })
+      expect(error.message).toBe(
+        "The API reported 250 records, but the list ended after position 100.",
+      )
+    },
+  )
+
+  it.each([
+    ["a higher exact total", { total: 101 }],
+    [
+      "a total that is a lower bound",
+      { total: 0, total_method: "lower_bound" },
+    ],
+    ["no total", {}],
+  ])("throws for null data with %s", async (_description, results) => {
+    const { list } = listThat((offset) =>
+      offset === 0 ? pageOf(orders(100)) : nullDataWith(results),
+    )
+    const { read, error } = await readUntilError(iterateRecords(list))
+
+    expect(read).toEqual(orders(100))
+    expect(error).toMatchObject({
+      reason: "request_failed",
+      status: 200,
+      body: { data: null, meta: { results } },
+      offset: 100,
+    })
   })
 
   it("gives the cause and status 0 when no response arrived", async () => {
@@ -742,6 +844,26 @@ describe("reading past the offset limit", () => {
 
     expect(ids(read)).toEqual(["a", "b", "c"])
     expect(requests).toHaveLength(3)
+  })
+
+  it("does not compare the rest of the list with the total that the service reported before it continued", async () => {
+    const all = orders(6)
+    const { list } = storeWithOffsetLimit(all, { highestOffset: 2 })
+    const listWithTotalBeforeTheLimit = async (options?: ListOptions) => {
+      const page = await list(options)
+      if (page.data && !options?.query?.filter) {
+        page.data.meta = { results: { total: 6 } }
+      }
+      return page
+    }
+
+    const read = await collect(
+      iterateRecords(listWithTotalBeforeTheLimit, {
+        query: { sort: "id", "page[limit]": 2 },
+      }),
+    )
+
+    expect(read).toEqual(all)
   })
 
   it("reads a list to the end when the limit falls exactly at its end", async () => {
@@ -1094,6 +1216,25 @@ describe("a read that fails after it continues", () => {
       expect(result.error.message).toContain("did not come back")
     },
   )
+
+  it("throws a failed request when the rest of the list ends below its exact total", async () => {
+    const lastPage = { data: [], meta: { results: { total: 3 } } }
+    const { read } = readWhen((page, offset) =>
+      offset === 2 ? pageOf(lastPage.data, lastPage.meta) : page,
+    )
+    const result = await read
+
+    expect(ids(result.read)).toEqual(["a", "b", "c", "d", "e"])
+    expect(result.error).toMatchObject({
+      reason: "request_failed",
+      status: 200,
+      body: lastPage,
+      offset: 2,
+      filter,
+    })
+    expect(result.error.message).toContain("reported 3 records")
+    expect(result.error.message).toContain("position 2")
+  })
 
   it("throws when a later record cannot be compared with the last one", async () => {
     const { read } = readWhen((page, offset) =>

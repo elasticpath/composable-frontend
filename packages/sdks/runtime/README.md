@@ -191,10 +191,11 @@ for await (const page of iteratePages(getByContextAllProducts, {
 - Each page is requested when the loop gets to it. `break` stops the requests.
 - `page[limit]` is 100 by default. `page[offset]` is 0 by default. To change them, set them in `query`. A `page[limit]` below 1 throws a `RangeError`.
 - `iteratePages` does not give an empty page. An empty list gives no pages.
+- If `data` is `null`, the loop ends only when the offset is at or above a total that the API reports as exact. If not, it throws.
 - If the operation has no `page[offset]` parameter, or its `data` is not an array, TypeScript reports an error.
 - `throwOnError` is not an option of these functions. A failed read always throws.
 
-If a page cannot be read, the loop throws a `ListReadError`. The records that you already received are correct, but the list is not complete.
+If a page cannot be read, the loop throws a `ListReadError`. The records that you already received are correct, but the list is not complete. The loop also throws this error, with the reason `request_failed`, if the list ends below a total that the API reports as exact.
 
 | Property | Value                                                                    |
 | -------- | ------------------------------------------------------------------------ |
@@ -205,7 +206,7 @@ If a page cannot be read, the loop throws a `ListReadError`. The records that yo
 | `filter` | The `filter` of the page that failed                                     |
 | `cause`  | The original error, for example a network error or a `TokenRequestError` |
 
-If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` and `filter` in `query` to the values from the error. If the loop was past the offset limit, the new read can repeat some records that you already received.
+If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` in `query` to the value from the error. If the operation has a `filter` parameter, set `filter` to the value from the error too. If the operation types `page[offset]` as a string, convert the value with `String(error.offset)`. If the loop was past the offset limit, the new read can repeat some records that you already received.
 
 ### Read past the offset limit
 
@@ -222,7 +223,7 @@ In these cases the loop cannot continue, and `reason` is `offset_limit`:
 - The API refuses or ignores the added filter.
 - The last record before the limit does not come back, for example because it was deleted.
 
-The `message` of the error gives the case. To read such a list, use a `filter` that makes it shorter.
+The `message` of the error gives the case. If the list has a `filter` parameter, use a `filter` that makes the list shorter. A list with no `filter` parameter cannot be read past the limit.
 
 If a record is added or deleted during the read, the loop can still repeat or miss a record. The order `created_at` makes this less likely.
 

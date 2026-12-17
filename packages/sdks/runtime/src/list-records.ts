@@ -1,3 +1,8 @@
+import {
+  createPosition,
+  sortFieldToContinueBy,
+  textOrUndefined,
+} from "./continuation"
 import { ListReadError } from "./errors"
 
 type ListFunction = (options: never) => Promise<{ data?: unknown }>
@@ -45,47 +50,50 @@ export type ListRecord<List extends ListFunction> = DataOf<
 
 const DEFAULT_PAGE_LIMIT = 100
 
+const REFUSED_OFFSET_STATUS = 400
+
 const ERRORS_RETURNED_WITH_THEIR_RESPONSE = {
   responseStyle: "fields",
   throwOnError: false,
 }
 
-type SortField = "id" | "created_at"
-
-type UntypedRecord =
-  | {
-      id?: unknown
-      created_at?: unknown
-      meta?: { created_at?: unknown; timestamps?: { created_at?: unknown } }
-    }
-  | undefined
-
 type PageRequest = { offset: number; filter: string | undefined }
 
 type UntypedOptions = { query?: Record<string, unknown> }
 
-type UntypedPage = {
-  data: unknown[]
+type UntypedBody = {
+  data?: unknown
   meta?: { results?: { total?: number; total_method?: string } }
 }
 
+type UntypedPage = UntypedBody & { data: unknown[] }
+
 type UntypedResult = {
-  data?: { data?: unknown }
+  data?: UntypedBody
   error?: unknown
   response?: Response
 }
 
 type UntypedList = (options: UntypedOptions) => Promise<UntypedResult>
 
-function hasRecords(page: UntypedResult["data"]): page is UntypedPage {
-  return Array.isArray(page?.data)
+function hasDataArray(body: UntypedBody | undefined): body is UntypedPage {
+  return Array.isArray(body?.data)
 }
 
-function exactTotal(page: UntypedPage): number {
-  const { total, total_method = "exact" } = page.meta?.results ?? {}
+function exactTotal(body: UntypedBody | undefined): number | undefined {
+  const { total, total_method = "exact" } = body?.meta?.results ?? {}
   return typeof total === "number" && total_method === "exact"
     ? total
-    : Infinity
+    : undefined
+}
+
+function withNullDataAsEmptyWhenNothingIsLeft(
+  body: UntypedBody | undefined,
+  offset: number,
+): UntypedBody | undefined {
+  return body?.data === null && offset >= (exactTotal(body) ?? Infinity)
+    ? { ...body, data: [] }
+    : body
 }
 
 function recordsInAnyOrder(page: UntypedPage): string {
@@ -95,7 +103,7 @@ function recordsInAnyOrder(page: UntypedPage): string {
     .join()
 }
 
-async function call(
+async function requestWithErrorReturned(
   list: UntypedList,
   options: UntypedOptions,
 ): Promise<UntypedResult> {
@@ -133,6 +141,23 @@ function readError(
   )
 }
 
+function endedBelowTotalError(
+  { offset, filter }: PageRequest,
+  { data, response }: UntypedResult,
+  total: number,
+): ListReadError {
+  return new ListReadError(
+    `The API reported ${total} records, but the list ended after position ${offset}.`,
+    {
+      reason: "request_failed",
+      status: response?.status ?? 0,
+      body: data,
+      offset,
+      filter,
+    },
+  )
+}
+
 function offsetLimitError(
   { offset, filter }: PageRequest,
   { data, error, response }: UntypedResult,
@@ -148,106 +173,6 @@ function offsetLimitError(
       filter,
     },
   )
-}
-
-function sortFieldToContinueBy(sort: unknown): SortField | undefined {
-  return sort === "id" || sort === "created_at" ? sort : undefined
-}
-
-function textOrUndefined(value: unknown): string | undefined {
-  return typeof value === "string" && value !== "" ? value : undefined
-}
-
-function sortValue(
-  record: UntypedRecord,
-  field: SortField,
-): string | undefined {
-  return textOrUndefined(
-    field === "id"
-      ? record?.id
-      : record?.created_at ??
-          record?.meta?.created_at ??
-          record?.meta?.timestamps?.created_at,
-  )
-}
-
-const TIME = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)$/
-
-function timeWithEveryFractionDigit(time: string): string | undefined {
-  const [, seconds, fraction = "", zone] = TIME.exec(time) ?? []
-  const milliseconds = Date.parse(`${seconds}${zone}`)
-  return Number.isNaN(milliseconds)
-    ? undefined
-    : `${new Date(milliseconds).toISOString()} ${fraction.replace(/0+$/, "")}`
-}
-
-function createPosition(field: SortField) {
-  let startRank: string | undefined
-  let boundaryRank: string | undefined
-  let lastRank: string | undefined
-  let lastValue: string | undefined
-  let lastId: string | undefined
-  let idsAtLastRank = new Set<string>()
-  let idThatMustComeBack: string | undefined
-  let problem: string | undefined
-
-  function isNew(record: UntypedRecord): boolean {
-    const id = textOrUndefined(record?.id)
-    const value = sortValue(record, field)
-    const rank =
-      value && field === "created_at"
-        ? timeWithEveryFractionDigit(value)
-        : value
-
-    if (id === undefined) {
-      problem ??= "A record has no id."
-      return true
-    }
-    if (rank === undefined) {
-      problem ??= `A record has no ${field} that can be compared.`
-      return true
-    }
-    if (lastRank !== undefined && rank < lastRank) {
-      problem ??= `The records are not in ascending order of ${field}. The service can ignore the sort or the filter.`
-      return true
-    }
-    if (rank !== lastRank) {
-      problem ??= recordThatDidNotComeBack()
-      idsAtLastRank = new Set()
-    }
-
-    startRank ??= rank
-    lastRank = rank
-    lastValue = value
-    lastId = id
-    if (id === idThatMustComeBack) idThatMustComeBack = undefined
-    if (rank === boundaryRank && idsAtLastRank.has(id)) return false
-    idsAtLastRank.add(id)
-    return true
-  }
-
-  function recordThatDidNotComeBack(): string | undefined {
-    return idThatMustComeBack === undefined
-      ? undefined
-      : "The last record before the limit did not come back after it."
-  }
-
-  return {
-    newRecords: (records: unknown[]) =>
-      (records as UntypedRecord[]).filter(isNew),
-    problemSoFar: () => problem,
-    problemAtEnd: () => problem ?? recordThatDidNotComeBack(),
-    problemWithContinuing: () =>
-      problem ??
-      (lastRank === startRank
-        ? `The first and last records before the limit have the same ${field}, so the read cannot move forward.`
-        : undefined),
-    continueFromLastRecord(): string {
-      startRank = boundaryRank = lastRank
-      idThatMustComeBack = lastId
-      return `ge(${field},${lastValue})`
-    },
-  }
 }
 
 async function* readPages(
@@ -268,9 +193,10 @@ async function* readPages(
   }
   let hasContinued = false
   let previousRecords: string | undefined
+  let latestExactTotal = 0
 
   while (true) {
-    const result = await call(list, {
+    const result = await requestWithErrorReturned(list, {
       ...options,
       ...ERRORS_RETURNED_WITH_THEIR_RESPONSE,
       query: {
@@ -280,11 +206,17 @@ async function* readPages(
         "page[offset]": request.offset,
       },
     })
-    const page = result.data
+    const page = withNullDataAsEmptyWhenNothingIsLeft(
+      result.data,
+      request.offset,
+    )
 
-    if (result.error !== undefined || !hasRecords(page)) {
+    if (result.error !== undefined || !hasDataArray(page)) {
       const isFirstPage = previousRecords === undefined
-      if (result.response?.status !== 400 || (isFirstPage && !hasContinued)) {
+      if (
+        result.response?.status !== REFUSED_OFFSET_STATUS ||
+        (isFirstPage && !hasContinued)
+      ) {
         throw readError(request, result)
       }
       if (isFirstPage) {
@@ -306,6 +238,7 @@ async function* readPages(
       }
       hasContinued = true
       previousRecords = undefined
+      latestExactTotal = 0
       continue
     }
 
@@ -313,9 +246,13 @@ async function* readPages(
     const isPastTheEnd = page.data.length === 0 || records === previousRecords
     const data = isPastTheEnd
       ? []
-      : position?.newRecords(page.data) ?? page.data
+      : position?.advanceAndKeepNew(page.data) ?? page.data
     const nextOffset = request.offset + page.data.length
-    const isEnd = isPastTheEnd || nextOffset >= exactTotal(page)
+    const isEnd = isPastTheEnd || nextOffset >= (exactTotal(page) ?? Infinity)
+    latestExactTotal = exactTotal(page) ?? latestExactTotal
+    if (isPastTheEnd && request.offset < latestExactTotal) {
+      throw endedBelowTotalError(request, result, latestExactTotal)
+    }
     if (position && hasContinued) {
       const problem = isEnd ? position.problemAtEnd() : position.problemSoFar()
       if (problem) throw offsetLimitError(request, result, problem)
