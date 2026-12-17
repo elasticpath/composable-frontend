@@ -78,7 +78,7 @@ export function createSavedListEntryStore(
         })) {
           entries.push(toSavedListEntry(entry))
         }
-        return entries
+        return entries.reverse()
       } catch (cause) {
         throw new Error("Failed to read saved list entries", { cause })
       }

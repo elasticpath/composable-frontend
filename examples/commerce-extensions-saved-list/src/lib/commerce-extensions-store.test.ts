@@ -118,11 +118,26 @@ describe("entry store list", () => {
     )
 
     expect(entries).toHaveLength(5_250)
-    expect(entries.at(-1)).toEqual({
+    expect(entries[0]).toEqual({
       id: "entry-5249",
       account_id: "account-1",
       product_id: "product-5249",
     })
+  })
+
+  test("gives the entry that was saved last first", async () => {
+    entriesInPagesOf(3)
+    const { createSavedListEntryStore } = await load()
+
+    const entries = await createSavedListEntryStore("api-id").list(
+      "eq(account_id,account-1)",
+    )
+
+    expect(entries.map((entry) => entry.id)).toEqual([
+      "entry-2",
+      "entry-1",
+      "entry-0",
+    ])
   })
 
   test("sorts by created_at so the read can pass the offset limit", async () => {
