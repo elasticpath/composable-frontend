@@ -119,7 +119,7 @@ If a page cannot be read, the loop throws a `ListReadError`. The records that yo
 
 | Property | Value                                                  |
 | -------- | ------------------------------------------------------ |
-| `reason` | `request_failed` or `offset_limit`                     |
+| `reason` | `request_failed`, `offset_limit` or `incomplete`       |
 | `status` | The response status, or `0` if there was no response   |
 | `body`   | The response body, for example the `errors` of the API |
 | `offset` | The `page[offset]` of the page that failed             |
@@ -127,6 +127,8 @@ If a page cannot be read, the loop throws a `ListReadError`. The records that yo
 | `cause`  | The original error, for example a network error        |
 
 If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` in `query` to the value from the error. If the operation has a `filter` parameter, set `filter` to the value from the error too.
+
+If `reason` is `incomplete`, the list ended below the total that the API reports as exact. Read the list again from the start. A new read from `offset` can end without an error and miss the same records.
 
 ### Read past the offset limit
 

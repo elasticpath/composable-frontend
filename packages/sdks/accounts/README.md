@@ -90,7 +90,7 @@ If a page cannot be read, the loop throws a `ListReadError`. The records that yo
 
 | Property | Value                                                  |
 | -------- | ------------------------------------------------------ |
-| `reason` | `request_failed` or `offset_limit`                     |
+| `reason` | `request_failed`, `offset_limit` or `incomplete`       |
 | `status` | The response status, or `0` if there was no response   |
 | `body`   | The response body, for example the `errors` of the API |
 | `offset` | The `page[offset]` of the page that failed             |
@@ -99,11 +99,15 @@ If a page cannot be read, the loop throws a `ListReadError`. The records that yo
 
 If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` and `filter` in `query` to the values from the error. If the loop was past the offset limit, the new read can repeat some records that you already received.
 
+If `reason` is `incomplete`, the list ended below the total that the API reports as exact. Read the list again from the start. A new read from `offset` can end without an error and miss the same records.
+
 ### Read past the offset limit
 
 The API refuses a `page[offset]` above a limit with a 400 response. The limit is a setting of the store, and the default is 10,000. `getV2Accounts`, `getV2AccountMembers` and `listAccountTags` accept a `sort` by `id` or `created_at`. For these lists, set `sort` to `id` or `created_at` and the loop continues past the limit. When the API refuses an offset, the loop starts again at offset 0 with a filter that asks for the records from the last one onward. It adds this filter to your `filter`, and it leaves out the records that it already gave.
 
-For any other list, the loop throws a `ListReadError` with `reason` set to `offset_limit`. This also happens when the `sort` is descending, when the list ignores the `sort`, and when the first and last records before the limit have the same `created_at`. The `message` of the error gives the case. To read such a list, set a `filter` that makes each read shorter.
+`getV2AccountsAccountIdAccountMemberships` has the same `sort` values. If the API ignores the `sort` for this list, the loop throws instead of continuing.
+
+For a list with no `sort` by `id` or `created_at`, the loop throws a `ListReadError` with `reason` set to `offset_limit`. This also happens when the `sort` is descending, when the list ignores the `sort`, and when the first and last records before the limit have the same `created_at`. The `message` of the error gives the case. To read such a list, set a `filter` that makes each read shorter.
 
 If a record is added or deleted during the read, the loop can repeat or miss a record. The order `created_at` makes this less likely.
 
