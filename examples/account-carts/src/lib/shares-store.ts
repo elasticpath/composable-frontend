@@ -5,6 +5,7 @@ import {
   createACustomApiEntry,
   deleteACustomEntry,
   getACustomEntry,
+  iterateRecords,
   listCustomApiEntries,
   listCustomApis,
 } from "@epcc-sdk/commerce-extensions"
@@ -47,9 +48,6 @@ function configureClient() {
 
 const ENTRY_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-const PAGE_SIZE = 100
-const MAX_PAGES = 50
 
 let customApiId: string | undefined
 
@@ -98,32 +96,18 @@ function createShareStore(customApiIdForStore: string): ShareStore {
 
   return {
     async list(filter) {
-      const entries: ShareEntry[] = []
-
-      for (let page = 0; page < MAX_PAGES; page++) {
-        const response = await listCustomApiEntries({
+      try {
+        const entries: ShareEntry[] = []
+        for await (const entry of iterateRecords(listCustomApiEntries, {
           path,
-          query: {
-            filter,
-            "page[limit]": PAGE_SIZE,
-            "page[offset]": page * PAGE_SIZE,
-          },
-        })
-
-        if (response.error || !response.data?.data) {
-          throw new Error("Failed to read share entries")
+          query: { filter, sort: "created_at" },
+        })) {
+          entries.push(toShareEntry(entry))
         }
-
-        entries.push(...response.data.data.map(toShareEntry))
-
-        if (response.data.data.length < PAGE_SIZE) {
-          return entries
-        }
+        return entries
+      } catch (cause) {
+        throw new Error("Failed to read share entries", { cause })
       }
-
-      throw new Error(
-        `Shares exceed ${MAX_PAGES * PAGE_SIZE} entries, or the API ignored page[offset]`,
-      )
     },
 
     async get(entryId) {

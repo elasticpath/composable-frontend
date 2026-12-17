@@ -5,6 +5,8 @@ import {
   deleteAccountCartAssociation,
   getACart,
   getCarts,
+  iterateRecords,
+  ListReadError,
   manageCarts,
   updateACart,
 } from "@epcc-sdk/sdks-shopper"
@@ -22,8 +24,6 @@ import { toListedCart, toCartView } from "./cart-view"
 import { createStoreClient } from "./store-client"
 
 export const QUANTITY_PER_ADD = 1
-export const CARTS_PAGE_SIZE = 100
-export const MAX_CART_PAGES = 20
 
 export class CartsUnavailableError extends Error {
   constructor(action: string, options?: ErrorOptions) {
@@ -74,6 +74,11 @@ async function requireSuccess<T extends SdkResponse>(
   return response
 }
 
+function causeOfListFailure(error: unknown): unknown {
+  if (!(error instanceof ListReadError)) return error
+  return error.cause ?? error.body ?? error
+}
+
 export function createCartsPort({
   accountId,
   accountToken,
@@ -93,31 +98,21 @@ export function createCartsPort({
 
   return {
     async listCarts() {
+      const action = "listing the account's carts"
       const listed: ListedCart[] = []
 
-      for (let page = 0; page < MAX_CART_PAGES; page++) {
-        const offset = page * CARTS_PAGE_SIZE
-        const response = await requireSuccess(
-          "listing the account's carts",
-          async () =>
-            sdk.getCarts({
-              client,
-              headers: await headers(),
-              query: { "page[limit]": CARTS_PAGE_SIZE, "page[offset]": offset },
-            }),
-        )
-
-        const carts = response.data?.data ?? []
-        for (const cart of carts) {
+      try {
+        for await (const cart of iterateRecords(sdk.getCarts, {
+          client,
+          headers: await headers(),
+        })) {
           const listedCart = toListedCart(cart)
           if (listedCart) listed.push(listedCart)
         }
-
-        const total = response.data?.meta?.results?.total
-        const reachedEnd =
-          carts.length === 0 ||
-          (total !== undefined && offset + carts.length >= total)
-        if (reachedEnd) break
+      } catch (cause) {
+        throw new CartsUnavailableError(action, {
+          cause: causeOfListFailure(cause),
+        })
       }
 
       return listed

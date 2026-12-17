@@ -8,7 +8,8 @@ const sdk = vi.hoisted(() => ({
   deleteACustomEntry: vi.fn(),
 }))
 
-vi.mock("@epcc-sdk/commerce-extensions", () => ({
+vi.mock("@epcc-sdk/commerce-extensions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@epcc-sdk/commerce-extensions")>()),
   client: { setConfig: vi.fn(), interceptors: { request: { use: vi.fn() } } },
   createACustomApiEntry: sdk.createACustomApiEntry,
   deleteACustomEntry: sdk.deleteACustomEntry,
@@ -37,6 +38,7 @@ const apiEntry = (id: string, overrides: Record<string, unknown> = {}) => ({
   cart_id: "cart-1",
   account_id: "account-1",
   shared_at: "2026-10-05T09:00:00.000Z",
+  meta: { timestamps: { created_at: "2026-10-05T09:00:00.000Z" } },
   ...overrides,
 })
 
@@ -126,15 +128,37 @@ describe("share store", () => {
     return openShareStore()
   }
 
-  test("list reads every page", async () => {
-    const page = (from: number, count: number) => ({
-      data: {
-        data: Array.from({ length: count }, (_, i) => apiEntry(`e${from + i}`)),
+  function entriesInPagesOf(entryCount: number) {
+    sdk.listCustomApiEntries.mockImplementation(
+      async ({ query }: { query: Record<string, number> }) => {
+        const offset = query["page[offset]"]!
+        const count = Math.max(
+          0,
+          Math.min(query["page[limit]"]!, entryCount - offset),
+        )
+        return {
+          data: {
+            data: Array.from({ length: count }, (_, i) =>
+              apiEntry(`e${offset + i}`, {
+                meta: {
+                  timestamps: {
+                    created_at: new Date(
+                      Date.UTC(2026, 0, 1, 0, 0, offset + i),
+                    ).toISOString(),
+                  },
+                },
+              }),
+            ),
+          },
+          error: undefined,
+          response: { status: 200 },
+        }
       },
-    })
-    sdk.listCustomApiEntries
-      .mockResolvedValueOnce(page(0, 100))
-      .mockResolvedValueOnce(page(100, 3))
+    )
+  }
+
+  test("list reads every page", async () => {
+    entriesInPagesOf(103)
 
     const entries = await (await store()).list("eq(account_id,account-1)")
 
@@ -145,10 +169,32 @@ describe("share store", () => {
     })
   })
 
+  test("list reads more than 5,000 entries", async () => {
+    entriesInPagesOf(5_250)
+
+    const entries = await (await store()).list("eq(account_id,account-1)")
+
+    expect(entries).toHaveLength(5_250)
+  })
+
+  test("list sorts by created_at so the read can pass the offset limit", async () => {
+    entriesInPagesOf(3)
+
+    await (await store()).list("eq(account_id,account-1)")
+
+    expect(sdk.listCustomApiEntries.mock.calls[0]![0].query).toMatchObject({
+      sort: "created_at",
+    })
+  })
+
   test("list turns an entry into the fields the example uses", async () => {
     sdk.listCustomApiEntries.mockResolvedValue({
       data: { data: [apiEntry("e1")] },
     })
+    sdk.listCustomApiEntries.mockResolvedValueOnce({
+      data: { data: [apiEntry("e1")] },
+    })
+    sdk.listCustomApiEntries.mockResolvedValueOnce({ data: { data: [] } })
 
     const entries = await (await store()).list("eq(account_id,account-1)")
 

@@ -196,7 +196,7 @@ This matters because a cart id on its own is enough to read and change a cart in
 
 ### Why the example lists carts and filters in code
 
-The API reference says the `filter` parameter is ignored when the caller holds an account token, so all of the account's carts come back. Checked live, that is not what happens: listing an account's carts with a name filter returned none of them. A filter on this list is unreliable either way, so the example sends none. It pages through the whole list (100 per page) and filters on the storefront.
+The API reference says the `filter` parameter is ignored when the caller holds an account token, so all of the account's carts come back. Checked live, that is not what happens: listing an account's carts with a name filter returned none of them. A filter on this list is unreliable either way, so the example sends none. It reads the whole list with `iterateRecords` and filters on the storefront.
 
 ### Why the example never relies on a bare cart read
 
