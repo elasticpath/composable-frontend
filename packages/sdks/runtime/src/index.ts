@@ -5,8 +5,12 @@ export type {
   TokenSource,
 } from "./types"
 
-export { TokenRequestError } from "./errors"
-export type { TokenRequestFailure, TokenRequestReason } from "./errors"
+export { ListReadError, TokenRequestError } from "./errors"
+export type {
+  ListReadReason,
+  TokenRequestFailure,
+  TokenRequestReason,
+} from "./errors"
 
 export {
   clientCredentialsProvider,
@@ -54,3 +58,5 @@ export type {
   ConfigurableClientConfig,
   ConfiguredClientOptions,
 } from "./configured-client"
+
+export { iteratePages, iterateRecords } from "./list-records"

@@ -5,6 +5,7 @@ import {
   createACustomApiEntry,
   deleteACustomEntry,
   getACustomEntry,
+  iterateRecords,
   listCustomApiEntries,
   listCustomApis,
 } from "@epcc-sdk/commerce-extensions"
@@ -28,9 +29,6 @@ function configureClient() {
 
   configured = true
 }
-
-const PAGE_SIZE = 100
-const MAX_PAGES = 50
 
 let customApiId: string | undefined
 
@@ -72,33 +70,18 @@ export function createSavedListEntryStore(
 
   return {
     async list(filter) {
-      const entries: SavedListEntry[] = []
-
-      for (let page = 0; page < MAX_PAGES; page++) {
-        const offset = page * PAGE_SIZE
-        const response = await listCustomApiEntries({
+      try {
+        const entries: SavedListEntry[] = []
+        for await (const entry of iterateRecords(listCustomApiEntries, {
           path,
-          query: {
-            filter,
-            "page[limit]": PAGE_SIZE,
-            "page[offset]": offset,
-          },
-        })
-
-        if (!response.data?.data) {
-          throw new Error("Failed to read saved list entries")
+          query: { filter, sort: "created_at" },
+        })) {
+          entries.push(toSavedListEntry(entry))
         }
-
-        entries.push(...response.data.data.map(toSavedListEntry))
-
-        if (response.data.data.length < PAGE_SIZE) {
-          return entries
-        }
+        return entries.reverse()
+      } catch (cause) {
+        throw new Error("Failed to read saved list entries", { cause })
       }
-
-      throw new Error(
-        `Saved list exceeds ${MAX_PAGES * PAGE_SIZE} entries, or the API ignored page[offset]`,
-      )
     },
 
     async get(entryId) {

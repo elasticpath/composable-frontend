@@ -17,6 +17,7 @@ export { createCatalogsClient } from "./runtime"
 export type { CatalogsClientOptions } from "./runtime"
 
 export {
+  ListReadError,
   TokenRequestError,
   clientCredentialsProvider,
   createAuthCallback,
@@ -25,6 +26,8 @@ export {
   createRetryFetch,
   createTokenSource,
   implicitProvider,
+  iteratePages,
+  iterateRecords,
   localStorageAdapter,
   memoryStorage,
   staticTokenProvider,
@@ -34,6 +37,7 @@ export type {
   ClientCredentialsOptions,
   GrantOptions,
   ImplicitOptions,
+  ListReadReason,
   RetryFetchOptions,
   StorageAdapter,
   TokenProvider,

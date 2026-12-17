@@ -55,6 +55,75 @@ These options change the default behavior:
 | `fetch`         | The `fetch` function that the client uses for all requests, including token requests.                                                       |
 | `config`        | Client configuration, for example `headers`. It overrides the values that the factory sets.                                                 |
 
+## Read a whole list
+
+A list operation returns one page of records. `iterateRecords` reads all the pages and gives one record at a time. The first argument is the list operation. The second argument is its options.
+
+```ts
+import {
+  iterateRecords,
+  listCustomApiEntries,
+} from "@epcc-sdk/commerce-extensions"
+
+for await (const entry of iterateRecords(listCustomApiEntries, {
+  client,
+  path: { "custom-api-id": customApiId },
+  query: { sort: "created_at" },
+})) {
+  console.log(entry.id)
+}
+```
+
+`iteratePages` gives one response body at a time. Use it when you need `meta`, or when you write records in batches.
+
+```ts
+import { iteratePages, listCustomApis } from "@epcc-sdk/commerce-extensions"
+
+for await (const page of iteratePages(listCustomApis, { client })) {
+  console.log(page.data.length, page.meta?.results?.total)
+}
+```
+
+- Each page is requested when the loop gets to it. `break` stops the requests.
+- `page[limit]` is 100 by default. `page[offset]` is 0 by default. To change them, set them in `query`. A `page[limit]` below 1 throws a `RangeError`.
+- `iteratePages` does not give an empty page. An empty list gives no pages.
+- If the operation has no `page[offset]` parameter, or its `data` is not an array, TypeScript reports an error.
+- `throwOnError` is not an option of these functions. A failed read always throws.
+
+If a page cannot be read, the loop throws a `ListReadError`. The records that you already received are correct, but the list is not complete.
+
+| Property | Value                                                                    |
+| -------- | ------------------------------------------------------------------------ |
+| `reason` | `request_failed`, `offset_limit` or `incomplete`                         |
+| `status` | The response status, or `0` if there was no response                     |
+| `body`   | The response body, for example the `errors` of the API                   |
+| `offset` | The `page[offset]` of the page that failed                               |
+| `filter` | The `filter` of the page that failed                                     |
+| `cause`  | The original error, for example a network error or a `TokenRequestError` |
+
+If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` and `filter` in `query` to the values from the error. If the loop was past the offset limit, the new read can repeat some records that you already received.
+
+If `reason` is `incomplete`, the list ended below the total that the API reports as exact. Read the list again from the start. A new read from `offset` can end without an error and miss the same records.
+
+### Read past the offset limit
+
+The API refuses a `page[offset]` above a limit with a 400 response. The limit is a setting of the store, and the default is 10,000. To read a longer list, set `sort` to `id` or `created_at`, if the list supports it.
+
+When the API refuses an offset, the loop starts again at offset 0 with a filter that asks for the records from the last one onward. It adds this filter to your `filter`, and it leaves out the records that it already gave. In these pages, `meta.results.total` counts only the records that match both filters.
+
+In these cases the loop cannot continue, and `reason` is `offset_limit`:
+
+- The `sort` is not `id` or `created_at`. A descending order, for example `-created_at`, does not work.
+- The records did not come in ascending order. Some services ignore a `sort` that they do not support.
+- The first and last records before the limit have the same `created_at`.
+- A record has no `id`, or no value for the `sort`.
+- The API refuses or ignores the added filter.
+- The last record before the limit does not come back, for example because it was deleted.
+
+The `message` of the error gives the case. To read such a list, use a `filter` that makes it shorter.
+
+If a record is added or deleted during the read, the loop can still repeat or miss a record. The order `created_at` makes this less likely.
+
 ## Make the client yourself
 
 The package exports the parts that the factory uses. Use them when you need your own token source or your own `fetch`.

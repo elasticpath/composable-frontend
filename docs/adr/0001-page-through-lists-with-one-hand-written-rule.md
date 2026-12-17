@@ -3,8 +3,9 @@
 The SDKs need a way to read every record of a paged list. The paging signals in the API responses differ between services, and some are wrong. We use one rule for every list, hand-written in `@epcc-sdk/sdks-runtime` as `iterateRecords` and `iteratePages`:
 
 - The next offset is the current offset plus the number of records received.
-- The list ends at an empty page, at a page identical to the one before it, or when the offset reaches a total that the service reports as exact.
-- The helper never treats a failure as the end of the list. It throws.
+- The list ends at an empty page, at a page with the same records as the one before it, in any order, or when the offset reaches a total that the service reports as exact.
+- The helper never treats a failure as the end of the list. It throws. An empty or repeated page below a total that the service reports as exact is a failure. It has its own reason, `incomplete`, because a new read from the same offset can end without an error.
+- `data: null` is an empty page only if the offset is at or above a total that the service reports as exact. If not, the helper throws.
 - The API refuses a `page[offset]` above a limit, 10,000 by default. If the caller sorts by `id` or `created_at`, the helper continues from the last record with a `ge` filter and starts again at offset 0. If not, it throws.
 
 ## Why not the other signals

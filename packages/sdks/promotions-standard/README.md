@@ -57,6 +57,59 @@ These options change the default behavior:
 | `fetch`         | The `fetch` function that the client uses for all requests, including token requests.                                                       |
 | `config`        | Client configuration, for example `headers`. It overrides the values that the factory sets.                                                 |
 
+## Read a whole list
+
+A list operation returns one page of records. `iterateRecords` reads all the pages and gives one record at a time. The first argument is the list operation. The second argument is its options.
+
+```ts
+import { getAllPromotions, iterateRecords } from "@epcc-sdk/promotions-standard"
+
+for await (const promotion of iterateRecords(getAllPromotions, { client })) {
+  console.log(promotion.id, promotion.name)
+}
+```
+
+`iteratePages` gives one response body at a time. Use it when you write records in batches.
+
+```ts
+import { getAllPromotions, iteratePages } from "@epcc-sdk/promotions-standard"
+
+for await (const page of iteratePages(getAllPromotions, {
+  client,
+  query: { "page[limit]": "50" },
+})) {
+  const ids = page.data.map((promotion) => promotion.id)
+  console.log(ids.length)
+}
+```
+
+- Each page is requested when the loop gets to it. `break` stops the requests.
+- `page[limit]` is 100 by default and `page[offset]` is 0 by default. To change them, set them in `query`. A `page[limit]` below 1 throws a `RangeError`.
+- `getAllPromotions` types `page[limit]` and `page[offset]` as strings, and the functions accept that.
+- TypeScript reports an error for an operation that has no `page[offset]` parameter or that does not return a list. For example, `getAPromotion` has no `page[offset]` parameter.
+- `throwOnError` is not an option of these functions. A failed read always throws.
+
+If a page cannot be read, the loop throws a `ListReadError`. The records that you already received are correct, but the list is not complete. The error has these properties:
+
+| Property | Value                                                  |
+| -------- | ------------------------------------------------------ |
+| `reason` | `request_failed`, `offset_limit` or `incomplete`       |
+| `status` | The response status, or `0` if there was no response   |
+| `body`   | The response body, for example the `errors` of the API |
+| `offset` | The `page[offset]` of the page that failed             |
+| `filter` | `undefined`, because this list has no `filter`         |
+| `cause`  | The original error, for example a network error        |
+
+If `reason` is `request_failed`, you can start a new read from the page that failed. `getAllPromotions` types `page[offset]` as a string, so set `page[offset]` in `query` to `String(error.offset)`.
+
+If `reason` is `incomplete`, the list ended below the total that the API reports as exact. Read the list again from the start. A new read from `offset` can end without an error and miss the same records.
+
+### Read past the offset limit
+
+The API refuses a `page[offset]` above a limit with a 400 response. The limit is a setting of the store, and the default is 10,000. `getAllPromotions` has no `sort` and no `filter` parameter, so this list cannot be read past the limit. If the list has more records than the limit, the loop throws a `ListReadError` with `reason` set to `offset_limit`. The records that the loop gave before the error are correct.
+
+If a record is added or deleted during the read, the loop can repeat or miss a record.
+
 ## Make the client yourself
 
 The package exports the parts that the factory uses. Use them when you need your own token source or your own `fetch`.

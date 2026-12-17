@@ -46,3 +46,38 @@ export class TokenRequestError extends Error {
     }
   }
 }
+
+export type ListReadReason = "request_failed" | "offset_limit" | "incomplete"
+
+export class ListReadError extends Error {
+  readonly name = "ListReadError"
+  readonly reason: ListReadReason
+  readonly status: number
+  readonly body: unknown
+  readonly offset: number
+  readonly filter: string | undefined
+  readonly cause?: unknown
+
+  constructor(
+    message: string,
+    init: {
+      reason: ListReadReason
+      status: number
+      body: unknown
+      offset: number
+      filter?: string
+      cause?: unknown
+    },
+  ) {
+    super(message)
+    this.reason = init.reason
+    this.status = init.status
+    this.body = init.body
+    this.offset = init.offset
+    this.filter = init.filter
+    if (init.cause !== undefined) {
+      this.cause = init.cause
+    }
+    Object.setPrototypeOf(this, ListReadError.prototype)
+  }
+}

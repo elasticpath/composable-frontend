@@ -7,5 +7,10 @@ export default defineConfig({
     environmentOptions: {
       jsdom: { url: "https://storefront.test/" },
     },
+    typecheck: {
+      enabled: true,
+      include: ["src/**/*.test-d.ts"],
+      tsconfig: "./tsconfig.test.json",
+    },
   },
 })

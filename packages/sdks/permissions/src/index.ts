@@ -18,6 +18,7 @@ export type { PermissionsClientOptions } from "./runtime"
 // Re-exported so a consumer who assembles the stack by hand installs this
 // package alone. Everything here comes from "@epcc-sdk/sdks-runtime".
 export {
+  ListReadError,
   TokenRequestError,
   clientCredentialsProvider,
   createAuthCallback,
@@ -26,6 +27,8 @@ export {
   createRetryFetch,
   createTokenSource,
   implicitProvider,
+  iteratePages,
+  iterateRecords,
   localStorageAdapter,
   memoryStorage,
   staticTokenProvider,
@@ -35,6 +38,7 @@ export type {
   ClientCredentialsOptions,
   GrantOptions,
   ImplicitOptions,
+  ListReadReason,
   RetryFetchOptions,
   StorageAdapter,
   TokenProvider,

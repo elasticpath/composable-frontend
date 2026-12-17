@@ -16,6 +16,7 @@ export { createPxmClient } from "./runtime"
 export type { PxmClientOptions } from "./runtime"
 
 export {
+  ListReadError,
   TokenRequestError,
   clientCredentialsProvider,
   createAuthCallback,
@@ -24,6 +25,8 @@ export {
   createRetryFetch,
   createTokenSource,
   implicitProvider,
+  iteratePages,
+  iterateRecords,
   localStorageAdapter,
   memoryStorage,
   staticTokenProvider,
@@ -33,6 +36,7 @@ export type {
   ClientCredentialsOptions,
   GrantOptions,
   ImplicitOptions,
+  ListReadReason,
   RetryFetchOptions,
   StorageAdapter,
   TokenProvider,

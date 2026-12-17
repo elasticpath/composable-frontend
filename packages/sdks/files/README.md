@@ -71,6 +71,58 @@ In a browser, use the `File` from an `<input type="file">` element. In Node, `Fi
 
 For a file that is already at a URL, give the URL in `body.file_location` and do not send `body.file`.
 
+## Read a whole list
+
+A list operation returns one page of records. `iterateRecords` reads all the pages and gives one record at a time. The first argument is the list operation. The second argument is its options.
+
+```ts
+import { getAllFiles, iterateRecords } from "@epcc-sdk/sdks-files"
+
+for await (const file of iterateRecords(getAllFiles, { client })) {
+  console.log(file.id, file.file_name)
+}
+```
+
+`iteratePages` gives one response body at a time. Use it when you write records in batches.
+
+```ts
+import { getAllFiles, iteratePages } from "@epcc-sdk/sdks-files"
+
+for await (const page of iteratePages(getAllFiles, {
+  client,
+  query: { "page[limit]": 50 },
+})) {
+  const names = page.data.map((file) => file.file_name)
+  console.log(names.length)
+}
+```
+
+- Each page is requested when the loop gets to it. `break` stops the requests.
+- `page[limit]` is 100 by default and `page[offset]` is 0 by default. To change them, set them in `query`. A `page[limit]` below 1 throws a `RangeError`.
+- TypeScript reports an error for an operation that has no `page[offset]` parameter or that does not return a list. For example, `getAFile` has no `page[offset]` parameter.
+- `throwOnError` is not an option of these functions. A failed read always throws.
+
+If a page cannot be read, the loop throws a `ListReadError`. The records that you already received are correct, but the list is not complete. The error has these properties:
+
+| Property | Value                                                  |
+| -------- | ------------------------------------------------------ |
+| `reason` | `request_failed`, `offset_limit` or `incomplete`       |
+| `status` | The response status, or `0` if there was no response   |
+| `body`   | The response body, for example the `errors` of the API |
+| `offset` | The `page[offset]` of the page that failed             |
+| `filter` | The `filter` of the page that failed                   |
+| `cause`  | The original error, for example a network error        |
+
+If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` and `filter` in `query` to the values from the error.
+
+If `reason` is `incomplete`, the list ended below the total that the API reports as exact. Read the list again from the start. A new read from `offset` can end without an error and miss the same records.
+
+### Read past the offset limit
+
+The API refuses a `page[offset]` above a limit with a 400 response. The limit is a setting of the store, and the default is 10,000. The API does not document a `sort` by `id` or `created_at` for `getAllFiles`. If the list has more records than the limit, the loop throws a `ListReadError` with `reason` set to `offset_limit`. The records that the loop gave before the error are correct. To read the list, set a `filter` that makes each read shorter, and read the parts one after the other.
+
+If a record is added or deleted during the read, the loop can repeat or miss a record.
+
 ## Make the client yourself
 
 The package exports the parts that the factory uses. Use them when you need your own token source or your own `fetch`.
