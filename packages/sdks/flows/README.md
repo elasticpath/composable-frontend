@@ -52,6 +52,61 @@ These options change the default behavior:
 | `fetch`         | The `fetch` function that the client uses for all requests, including token requests.                                                       |
 | `config`        | Client configuration, for example `headers`. It overrides the values that the factory sets.                                                 |
 
+## Read a whole list
+
+A list operation returns one page of records. `iterateRecords` reads all the pages and gives one record at a time. The first argument is the list operation. The second argument is its options.
+
+```ts
+import { getAllEntries, iterateRecords } from "@epcc-sdk/flows"
+
+for await (const entry of iterateRecords(getAllEntries, {
+  client,
+  path: { flowSlug: "products" },
+})) {
+  console.log(entry.id, entry.type)
+}
+```
+
+`iteratePages` gives one response body at a time. Use it when you write records in batches.
+
+```ts
+import { getAllEntries, iteratePages } from "@epcc-sdk/flows"
+
+for await (const page of iteratePages(getAllEntries, {
+  client,
+  path: { flowSlug: "products" },
+  query: { "page[limit]": "50" },
+})) {
+  const ids = page.data.map((entry) => entry.id)
+  console.log(ids.length)
+}
+```
+
+- Each page is requested when the loop gets to it. `break` stops the requests.
+- `page[limit]` is 100 by default and `page[offset]` is 0 by default. To change them, set them in `query`. A `page[limit]` below 1 throws a `RangeError`.
+- `getAllEntries` types `page[limit]` and `page[offset]` as strings, and the functions accept that.
+- TypeScript reports an error for an operation that has no `page[offset]` parameter or that does not return a list. For example, `getAllFlows` has no `page[offset]` parameter.
+- `throwOnError` is not an option of these functions. A failed read always throws.
+
+If a page cannot be read, the loop throws a `ListReadError`. The records that you already received are correct, but the list is not complete. The error has these properties:
+
+| Property | Value                                                  |
+| -------- | ------------------------------------------------------ |
+| `reason` | `request_failed` or `offset_limit`                     |
+| `status` | The response status, or `0` if there was no response   |
+| `body`   | The response body, for example the `errors` of the API |
+| `offset` | The `page[offset]` of the page that failed             |
+| `filter` | The `filter` of the page that failed                   |
+| `cause`  | The original error, for example a network error        |
+
+If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` and `filter` in `query` to the values from the error.
+
+### Read past the offset limit
+
+The API refuses a `page[offset]` above a limit with a 400 response. The limit is a setting of the store, and the default is 10,000. The API does not document a `sort` by `id` or `created_at` for the lists of this package. If a list has more records than the limit, the loop throws a `ListReadError` with `reason` set to `offset_limit`. The records that the loop gave before the error are correct. To read such a list, set a `filter` that makes each read shorter, and read the parts one after the other.
+
+If a record is added or deleted during the read, the loop can repeat or miss a record.
+
 ## Make the client yourself
 
 The package exports the parts that the factory uses. Use them when you need your own token source or your own `fetch`.

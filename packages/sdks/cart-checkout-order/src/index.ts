@@ -16,6 +16,7 @@ export { createCartCheckoutOrderClient } from "./runtime"
 export type { CartCheckoutOrderClientOptions } from "./runtime"
 
 export {
+  ListReadError,
   TokenRequestError,
   clientCredentialsProvider,
   createAuthCallback,
@@ -24,6 +25,8 @@ export {
   createRetryFetch,
   createTokenSource,
   implicitProvider,
+  iteratePages,
+  iterateRecords,
   localStorageAdapter,
   memoryStorage,
   staticTokenProvider,
@@ -33,6 +36,7 @@ export type {
   ClientCredentialsOptions,
   GrantOptions,
   ImplicitOptions,
+  ListReadReason,
   RetryFetchOptions,
   StorageAdapter,
   TokenProvider,
