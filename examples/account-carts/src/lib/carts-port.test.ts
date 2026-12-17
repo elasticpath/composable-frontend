@@ -1,10 +1,10 @@
 import { describe, expect, test, vi, type Mock } from "vitest"
 import {
-  CARTS_PAGE_SIZE,
   CartsUnavailableError,
   createCartsPort,
   type CartsSdk,
 } from "./carts-port"
+import { describeFailure } from "./cart-failure"
 
 const ACCOUNT_ID = "account-1"
 const ACCOUNT_TOKEN = "account-token"
@@ -122,9 +122,44 @@ describe("listCarts", () => {
     expect(carts.map((cart) => cart.id)).toEqual(["a", "b", "c"])
     expect(getCarts).toHaveBeenCalledTimes(2)
     expect(getCarts.mock.calls[1]![0].query).toEqual({
-      "page[limit]": CARTS_PAGE_SIZE,
-      "page[offset]": CARTS_PAGE_SIZE,
+      "page[limit]": 100,
+      "page[offset]": 2,
     })
+  })
+
+  test("reads every cart of an account that holds more than 2,000", async () => {
+    const CART_COUNT = 2_150
+    const getCarts = vi.fn(
+      async ({ query }: { query: Record<string, number> }) => {
+        const offset = query["page[offset]"]!
+        const count = Math.min(query["page[limit]"]!, CART_COUNT - offset)
+        return ok({
+          data: Array.from({ length: count }, (_, i) => ({
+            id: `cart-${offset + i}`,
+          })),
+          meta: { results: { total: CART_COUNT } },
+        })
+      },
+    )
+    const sdk = sdkWith({ getCarts })
+
+    const carts = await portFor(sdk).listCarts()
+
+    expect(carts).toHaveLength(CART_COUNT)
+    expect(carts.at(-1)?.id).toBe(`cart-${CART_COUNT - 1}`)
+    expect(getCarts).toHaveBeenCalledTimes(22)
+  })
+
+  test("a refusal while listing keeps the API's errors as the cause, so the shopper gets the matching message", async () => {
+    const sdk = sdkWith({ getCarts: vi.fn(async () => refused(403)) })
+
+    const failure = await portFor(sdk)
+      .listCarts()
+      .catch((error: unknown) => error)
+
+    expect(describeFailure(failure, "resume")).toBe(
+      "Your account is not allowed to change that cart.",
+    )
   })
 
   test("an Elastic Path error is not read as an account with no carts", async () => {
