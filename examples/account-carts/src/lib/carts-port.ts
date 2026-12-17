@@ -74,7 +74,7 @@ async function requireSuccess<T extends SdkResponse>(
   return response
 }
 
-function causeOfListFailure(error: unknown): unknown {
+function unwrapListReadError(error: unknown): unknown {
   if (!(error instanceof ListReadError)) return error
   return error.cause ?? error.body ?? error
 }
@@ -111,7 +111,7 @@ export function createCartsPort({
         }
       } catch (cause) {
         throw new CartsUnavailableError(action, {
-          cause: causeOfListFailure(cause),
+          cause: unwrapListReadError(cause),
         })
       }
 
