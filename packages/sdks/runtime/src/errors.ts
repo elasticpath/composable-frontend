@@ -47,7 +47,7 @@ export class TokenRequestError extends Error {
   }
 }
 
-export type ListReadReason = "request_failed" | "offset_limit"
+export type ListReadReason = "request_failed" | "offset_limit" | "incomplete"
 
 export class ListReadError extends Error {
   readonly name = "ListReadError"

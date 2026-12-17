@@ -195,11 +195,11 @@ for await (const page of iteratePages(getByContextAllProducts, {
 - If the operation has no `page[offset]` parameter, or its `data` is not an array, TypeScript reports an error.
 - `throwOnError` is not an option of these functions. A failed read always throws.
 
-If a page cannot be read, the loop throws a `ListReadError`. The records that you already received are correct, but the list is not complete. The loop also throws this error, with the reason `request_failed`, if the list ends below a total that the API reports as exact.
+If a page cannot be read, the loop throws a `ListReadError`. The records that you already received are correct, but the list is not complete. The loop also throws this error if the list ends below a total that the API reports as exact.
 
 | Property | Value                                                                    |
 | -------- | ------------------------------------------------------------------------ |
-| `reason` | `request_failed` or `offset_limit`                                       |
+| `reason` | `request_failed`, `offset_limit` or `incomplete`                         |
 | `status` | The response status, or `0` if there was no response                     |
 | `body`   | The response body, for example the `errors` of the API                   |
 | `offset` | The `page[offset]` of the page that failed                               |
@@ -207,6 +207,8 @@ If a page cannot be read, the loop throws a `ListReadError`. The records that yo
 | `cause`  | The original error, for example a network error or a `TokenRequestError` |
 
 If `reason` is `request_failed`, you can start a new read from the page that failed. Set `page[offset]` in `query` to the value from the error. If the operation has a `filter` parameter, set `filter` to the value from the error too. If the operation types `page[offset]` as a string, convert the value with `String(error.offset)`. If the loop was past the offset limit, the new read can repeat some records that you already received.
+
+If `reason` is `incomplete`, the list ended below the total that the API reports as exact. Read the list again from the start. A new read from `offset` can end without an error and miss the same records.
 
 ### Read past the offset limit
 

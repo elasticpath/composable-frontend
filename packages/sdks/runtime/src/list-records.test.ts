@@ -478,7 +478,7 @@ describe("a read that fails", () => {
     ["an empty page with no total", () => pageOf([])],
     ["a repeated page", () => pageOf(orders(100), { results: { total: 250 } })],
   ])(
-    "throws when the list ends below its exact total with %s",
+    "gives incomplete as the reason when the list ends below its exact total with %s",
     async (_description, lastPage: () => ListResult) => {
       const last = lastPage()
       const { list } = listThat((offset) =>
@@ -491,7 +491,7 @@ describe("a read that fails", () => {
       expect(read).toEqual(orders(100))
       expect(error).toBeInstanceOf(ListReadError)
       expect(error).toMatchObject({
-        reason: "request_failed",
+        reason: "incomplete",
         status: 200,
         body: last.data,
         offset: 100,
@@ -1217,7 +1217,7 @@ describe("a read that fails after it continues", () => {
     },
   )
 
-  it("throws a failed request when the rest of the list ends below its exact total", async () => {
+  it("gives incomplete as the reason when the rest of the list ends below its exact total", async () => {
     const lastPage = { data: [], meta: { results: { total: 3 } } }
     const { read } = readWhen((page, offset) =>
       offset === 2 ? pageOf(lastPage.data, lastPage.meta) : page,
@@ -1226,7 +1226,7 @@ describe("a read that fails after it continues", () => {
 
     expect(ids(result.read)).toEqual(["a", "b", "c", "d", "e"])
     expect(result.error).toMatchObject({
-      reason: "request_failed",
+      reason: "incomplete",
       status: 200,
       body: lastPage,
       offset: 2,

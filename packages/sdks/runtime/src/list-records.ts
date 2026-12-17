@@ -149,7 +149,7 @@ function endedBelowTotalError(
   return new ListReadError(
     `The API reported ${total} records, but the list ended after position ${offset}.`,
     {
-      reason: "request_failed",
+      reason: "incomplete",
       status: response?.status ?? 0,
       body: data,
       offset,
