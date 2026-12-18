@@ -1,5 +1,16 @@
 # @epcc-sdk/sdks-currencies
 
+## 0.5.0
+
+### Minor Changes
+
+- 4f8ef61c: Export `iterateRecords`, `iteratePages` and `ListReadError`, which read every page of a list. The package README has an example and the rule for reading past the offset limit.
+
+### Patch Changes
+
+- Updated dependencies [4f8ef61c]
+  - @epcc-sdk/sdks-runtime@0.2.0
+
 ## 0.4.2
 
 ### Patch Changes

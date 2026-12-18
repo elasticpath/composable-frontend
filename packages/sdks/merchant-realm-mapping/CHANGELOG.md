@@ -1,5 +1,12 @@
 # @epcc-sdk/sdks-merchant-realm-mapping
 
+## 0.4.2
+
+### Patch Changes
+
+- Updated dependencies [4f8ef61c]
+  - @epcc-sdk/sdks-runtime@0.2.0
+
 ## 0.4.1
 
 ### Patch Changes

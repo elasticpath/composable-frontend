@@ -1,5 +1,12 @@
 # @epcc-sdk/settings
 
+## 0.5.2
+
+### Patch Changes
+
+- Updated dependencies [4f8ef61c]
+  - @epcc-sdk/sdks-runtime@0.2.0
+
 ## 0.5.1
 
 ### Patch Changes
