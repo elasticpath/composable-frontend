@@ -10247,6 +10247,12 @@ export type SearchResult = {
    * References to the unique search rules that matched this search result.
    */
   matched_rules?: Array<MatchedRuleReference>
+  /**
+   * The custom data of the search rules in `matched_rules` merged into one map, keeping the earlier rule's value when two rules set the same key, and absent when no matched rule has custom data.
+   */
+  custom_data?: {
+    [key: string]: unknown
+  }
 }
 
 export type MatchedRuleReference = {
@@ -10341,6 +10347,12 @@ export type Hit = {
   highlight?: {
     [key: string]: unknown
   }
+  /**
+   * Deprecated. Use `highlight`. The matched text of top-level fields only, one entry per field. Flow Extension, attribute and `meta.search` matches are not listed here. `highlight` holds every match in the shape of the product. `highlights` may be removed in a future version.
+   *
+   *
+   * @deprecated
+   */
   highlights?: Array<{
     [key: string]: unknown
   }>
@@ -10935,7 +10947,7 @@ export type SearchRuleTrigger = {
 }
 
 /**
- * Actions applied when a rule matches. Provide at least one boost/bury condition, product pin, product hide, query replacement, or result filter.
+ * Actions applied when a rule matches, with at least one boost/bury condition, product pin, product hide, query replacement, result filter, or custom data.
  */
 export type SearchRuleActions = {
   /**
@@ -10958,6 +10970,12 @@ export type SearchRuleActions = {
    * Filter expression to apply to search results when the rule matches.
    */
   filter_by?: string
+  /**
+   * Keys and text values you choose, kept exactly as sent and returned with shopper search results when the rule matches, so your storefront can act on them. A key cannot contain a null character. Custom data on one rule is at most 3072 bytes as compact JSON.
+   */
+  custom_data?: {
+    [key: string]: unknown
+  }
 }
 
 /**
@@ -11211,7 +11229,7 @@ export type SearchOverrideFieldInput = {
 
 export type UpdateSearchOverrideAttributes = {
   /**
-   * Each field to override, keyed by field name. A name is a core product field that is not a pattern, or a field configured on the tenant's indexable fields. A pattern such as `price.*.amount` is not a name. A concrete nested path such as `price.USD.amount` is accepted only when that path is configured as an indexable field. A name indexed as an object, such as `price`, is rejected; set a nested field name instead. Each entry is an object with `value` and an optional `private` boolean.
+   * Each field to override, keyed by field name. A name is a core product field that is not a pattern, or a field configured on the tenant's indexable fields. A pattern such as `price.*.amount` is not a name. A concrete nested path such as `price.USD.amount` is accepted only when that path is configured as an indexable field. `price` and `price_books` are not field names; set a configured nested name instead. Each entry is an object with `value` and an optional `private` boolean.
    *
    */
   fields?: {
@@ -11226,7 +11244,7 @@ export type UpdateSearchOverrideAttributes = {
    */
   persist_across_releases?: boolean
   /**
-   * The field names whose override to remove. A name follows the same rule as `fields`: a core product field that is not a pattern, or a name configured on the tenant's indexable fields. A name indexed as an object, such as `price`, is rejected. A cleared field is removed from the search hit's `meta.search_overrides`.
+   * The field names whose override to remove. A name follows the same rule as `fields`: a core product field that is not a pattern, or a name configured on the tenant's indexable fields. `price` and `price_books` are not field names. A cleared field is removed from the search hit's `meta.search_overrides`.
    *
    * A cleared field is removed from the search hit. Search keeps matching the last value from this override until the product is next indexed. When a store clears a field the organisation also set, list and GET still return that organisation value with `cleared_at_store`, and shoppers match the product's catalog value. When an organisation clears a field the store has not set, shoppers in that organisation's stores match the product's catalog value.
    *
@@ -11763,6 +11781,17 @@ export type RankingSettings = {
    *
    */
   prioritize_exact_match?: boolean
+  /**
+   * When true, a product that matches the query in more fields ranks above a product that
+   * matches it in fewer fields, all other ranking components being equal; when false, how
+   * many fields matched does not change the order, so products that tie on query words,
+   * field weight, and match quality are ordered by the next criterion in the ranking order,
+   * and a match in a heavier field still ranks above a match in a lighter field.
+   *
+   * Default: `true`
+   *
+   */
+  prioritize_num_matching_fields?: boolean
 } | null
 
 /**
