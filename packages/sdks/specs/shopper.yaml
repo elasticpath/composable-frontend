@@ -35203,6 +35203,15 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MatchedRuleReference'
+        custom_data:
+          description: >-
+            The custom data of the search rules in `matched_rules` merged into
+            one map, keeping the earlier rule's value when two rules set the
+            same key, and absent when no matched rule has custom data.
+          type: object
+          examples:
+            - banner: spring-sale
+          additionalProperties: {}
     MatchedRuleReference:
       type: object
       properties:
@@ -35395,9 +35404,16 @@ components:
         highlight:
           type: object
         highlights:
+          description: >
+            Deprecated. Use `highlight`. The matched text of top-level fields
+            only, one entry per field. Flow Extension, attribute and
+            `meta.search` matches are not listed here. `highlight` holds every
+            match in the shape of the product. `highlights` may be removed in a
+            future version.
           type: array
           items:
             type: object
+          deprecated: true
         text_match_info:
           description: >
             Relevance metadata for this hit, included when the search engine
@@ -36590,9 +36606,9 @@ components:
             - browse
     SearchRuleActions:
       description: >-
-        Actions applied when a rule matches. Provide at least one boost/bury
-        condition, product pin, product hide, query replacement, or result
-        filter.
+        Actions applied when a rule matches, with at least one boost/bury
+        condition, product pin, product hide, query replacement, result filter,
+        or custom data.
       type: object
       properties:
         boosts:
@@ -36626,6 +36642,16 @@ components:
           examples:
             - extensions.products(Details).BRAND-NAME:=Milwaukee
           minLength: 1
+        custom_data:
+          description: >-
+            Keys and text values you choose, kept exactly as sent and returned
+            with shopper search results when the rule matches, so your
+            storefront can act on them. A key cannot contain a null character.
+            Custom data on one rule is at most 3072 bytes as compact JSON.
+          type: object
+          examples:
+            - banner: spring-sale
+          additionalProperties: {}
     SearchRuleAttributes:
       description: Attributes of a search rule within a group.
       type: object
@@ -37112,10 +37138,10 @@ components:
             product field that is not a pattern, or a field configured on the
             tenant's indexable fields. A pattern such as `price.*.amount` is not
             a name. A concrete nested path such as `price.USD.amount` is
-            accepted only when that path is configured as an indexable field. A
-            name indexed as an object, such as `price`, is rejected; set a
-            nested field name instead. Each entry is an object with `value` and
-            an optional `private` boolean.
+            accepted only when that path is configured as an indexable field.
+            `price` and `price_books` are not field names; set a configured
+            nested name instead. Each entry is an object with `value` and an
+            optional `private` boolean.
           type: object
           examples:
             - name:
@@ -37156,9 +37182,9 @@ components:
           description: >
             The field names whose override to remove. A name follows the same
             rule as `fields`: a core product field that is not a pattern, or a
-            name configured on the tenant's indexable fields. A name indexed as
-            an object, such as `price`, is rejected. A cleared field is removed
-            from the search hit's `meta.search_overrides`.
+            name configured on the tenant's indexable fields. `price` and
+            `price_books` are not field names. A cleared field is removed from
+            the search hit's `meta.search_overrides`.
 
 
             A cleared field is removed from the search hit. Search keeps
@@ -38232,6 +38258,28 @@ components:
             carries no more intent
 
             than a partial one.
+
+
+            Default: `true`
+          type: boolean
+          examples:
+            - false
+        prioritize_num_matching_fields:
+          description: >
+            When true, a product that matches the query in more fields ranks
+            above a product that
+
+            matches it in fewer fields, all other ranking components being
+            equal; when false, how
+
+            many fields matched does not change the order, so products that tie
+            on query words,
+
+            field weight, and match quality are ordered by the next criterion in
+            the ranking order,
+
+            and a match in a heavier field still ranks above a match in a
+            lighter field.
 
 
             Default: `true`
