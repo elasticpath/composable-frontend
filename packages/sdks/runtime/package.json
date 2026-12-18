@@ -1,6 +1,6 @@
 {
   "name": "@epcc-sdk/sdks-runtime",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Service-agnostic runtime helpers for the Elastic Path generated SDKs: token providers, storage adapters, a caching token source, a retry wrapper with backoff, a client factory that wires them together, and functions that read every record of a paged list.",
   "type": "module",
   "main": "./dist/index.cjs",

@@ -1,5 +1,13 @@
 # @epcc-sdk/sdks-catalog-search
 
+## 0.9.1
+
+### Patch Changes
+
+- d4d26e93: Regenerate from the upstream `catalog_search` spec (spec version 26.1217.8708989, published 2026-12-17T11:04:23Z).
+- Updated dependencies [4f8ef61c]
+  - @epcc-sdk/sdks-runtime@0.2.0
+
 ## 0.9.0
 
 ### Minor Changes
