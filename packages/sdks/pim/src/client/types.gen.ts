@@ -10,55 +10,36 @@ export type ClientOptions = {
 /**
  * Links allow you to navigate between pages of results.
  *
- * :::caution Planned pagination changes — on or after 1 September 2026
- *
- * The pagination behaviour of PIM list endpoints (for example, `GET /pcm/products` and `GET /pcm/hierarchies`) currently differs from the rest of the Elastic Path Commerce Cloud platform. We plan to align PIM pagination with the platform standard on or after **1 September 2026**. Please review the details below and check that your integration code will handle the new behaviour correctly.
- *
- * :::
- *
- * #### Current behaviour
- *
- * The current pagination link behaviour in PIM has the following known issues:
- *
- * - The `current` link is **not returned**.
- * - The `first` and `last` links are **not always returned**.
- * - The `prev` link is omitted on both the first **and** second pages. It should only be omitted on the first page.
- * - The `next` link is omitted on both the last **and** second-to-last pages. It should only be omitted on the last page.
- *
- * #### Planned behaviour (on or after 1 September 2026)
- *
- * On or after 1 September 2026, PIM list endpoints will adopt the following pagination link behaviour, aligning with the rest of the platform:
- *
- * - `current` — always present, pointing to the current page.
- * - `first` — always present.
- * - `last` — present on all pages **except the final page**. Omitting `last` on the final page is intentional, to avoid triggering infinite‑loop bugs in integration code that uses the presence of `last` to detect whether more pages remain.
- * - `next` — present on all pages except the last page.
- * - `prev` — present on all pages except the first page.
+ * - `current` is always present, and points to the current page.
+ * - `first` is always present.
+ * - `last` is present on every page except the final page. PIM omits `last` on the final page on purpose. This stops integration code that follows `next` or `last` from looping forever once no pages remain.
+ * - `next` is present on every page except the last page.
+ * - `prev` is present on every page except the first page.
  *
  */
 export type MultiLinks = {
   /**
-   * A link to the current page of results. **Note:** this link is not currently returned by PIM endpoints. It will be introduced on or after 1 September 2026.
+   * A link to the current page of results.
    *
    */
   current?: string
   /**
-   * A link to the first page of results. Currently this may not always be present. After the planned changes it will always be present.
+   * A link to the first page of results.
    *
    */
   first?: string
   /**
-   * A link to the last page of results. Currently this may not always be present. After the planned changes it will be present on all pages except the final page (where it is intentionally omitted).
+   * A link to the last page of results. This is absent on the final page, by design.
    *
    */
   last?: string
   /**
-   * A link to the next page of results. Should be absent on the last page. Currently this is incorrectly absent on the second-to-last page as well; this will be fixed on or after 1 September 2026.
+   * A link to the next page of results. This is absent on the last page.
    *
    */
   next?: string
   /**
-   * A link to the previous page of results. Should be absent on the first page. Currently this is incorrectly absent on the second page as well; this will be fixed on or after 1 September 2026.
+   * A link to the previous page of results. This is absent on the first page.
    *
    */
   prev?: string
@@ -109,6 +90,9 @@ export type Job = {
       | "hierarchy-delete"
       | "indexing-job"
       | "attach-nodes"
+      | "index-release"
+      | "delete-release"
+      | "reindex-tenant-releases"
     status:
       | "pending"
       | "cancelled"
@@ -423,7 +407,8 @@ export type ProductResponse = {
     external_ref?: string
     locales?: ProductLocales
     /**
-     * You can use product tags to store or assign a key word against a product. The product tag can then be used to describe or label that product. Using product tags means that you can group your products together, for example, by brand, category, subcategory, colors, types, industries, and so on. A product can have up to 20 tags. A product tag can be up to 255 characters. Product tags must not contain any spaces or commas.
+     * Product tags assigned to the product. A product can have up to 20 tags. Each tag is unique on the product, up to 255 characters, and must not contain spaces or commas. Tags are stored and returned in lowercase.
+     *
      */
     tags?: Array<string>
     shopper_attributes?: ShopperAttributes
@@ -767,7 +752,16 @@ export type ProductAttributes = {
    */
   mpn?: string
   /**
-   * You can use product tags to store or assign a key word against a product. The product tag can then be used to describe or label that product. Using product tags means that you can group your products together, for example, by brand, category, subcategory, colors, types, industries, and so on. A product can have up to 20 tags. A product tag can be up to 255 characters. Product tags must not contain any spaces or commas. See [Product Tags](/docs/api/pxm/products/product-tags).
+   * You can use product tags to store or assign a key word against a product. The product tag can then be used to describe or label that product. Using product tags means that you can group your products together, for example, by brand, category, subcategory, colors, types, industries, and so on.
+   *
+   * A product can have up to 20 tags. Each tag on a product must be unique, can be up to 255 characters, and must not contain spaces or commas.
+   *
+   * Tags are case-insensitive on write: values are normalised and stored in lowercase, and responses always return lowercase tags. For example, sending `Apple` stores and returns `apple`.
+   *
+   * On product update, omitting `tags`, or sending `null` or an empty array, clears all tags from the product. To keep existing tags when updating other attributes, you must resend the full `tags` list.
+   *
+   * See [Product Tags](/docs/api/pxm/products/product-tags).
+   *
    */
   tags?: Array<string>
   shopper_attributes?: ShopperAttributes
@@ -1245,31 +1239,9 @@ export type CustomRelationship = {
   }
 }
 
-/**
- * Links are used to allow you to move between requests.
- */
-export type MultiLinksCr = {
-  /**
-   * Always the first page.
-   */
-  first?: string
-  /**
-   * This is `null` if there is only one page.
-   */
-  last?: string
-  /**
-   * This is `null` if there is only one page.
-   */
-  next?: string
-  /**
-   * This is `null` if you on the first page.
-   */
-  prev?: string
-}
-
 export type MultiCustomRelationships = {
   data: Array<CustomRelationship>
-  links?: MultiLinksCr
+  links?: MultiLinks
   meta: MultiMeta
 }
 
@@ -2721,18 +2693,18 @@ export type Tag = {
   /**
    * A unique identifier generated when a tag is created.
    */
-  id?: string
+  id: string
   /**
    * This represents the type of resource object being returned. Always `tag`.
    */
-  type?: "tag"
-  attributes?: {
+  type: "tag"
+  attributes: {
     /**
-     * The text value of the tag.
+     * The text value of the tag. Always lowercase; tags are normalised to lowercase when assigned to products.
      */
-    value?: string
+    value: string
   }
-  meta?: {
+  meta: {
     /**
      * A unique request ID is generated when a tag is created.
      */
@@ -2740,11 +2712,11 @@ export type Tag = {
     /**
      * The date and time a tag is created.
      */
-    created_at?: string
+    created_at: string
     /**
      * The date and time a tag is updated.
      */
-    updated_at?: string
+    updated_at: string
     /**
      * The owner of a resource, either `organization` or `store`.
      */
@@ -2756,23 +2728,23 @@ export type MultiTag = {
   /**
    * An array of tags.
    */
-  data?: Array<Tag>
+  data: Array<Tag>
   links?: MultiLinks
-  meta?: {
+  meta: {
     /**
      * Contains the results for the entire collection.
      */
-    results?: {
+    results: {
       /**
        * Total number of results for the entire collection.
        */
-      total?: number
+      total: number
     }
   }
 }
 
 export type SingleTag = {
-  data?: Tag
+  data: Tag
 }
 
 export type CreateCustomRelationship = {
@@ -6570,7 +6542,16 @@ export type DuplicateHierarchyResponse =
 export type GetAllProductTagsData = {
   body?: never
   path?: never
-  query?: never
+  query?: {
+    /**
+     * The number of records to offset the results by.
+     */
+    "page[offset]"?: number
+    /**
+     * The number of records per page. The maximum limit is 100.
+     */
+    "page[limit]"?: number
+  }
   url: "/pcm/tags"
 }
 
