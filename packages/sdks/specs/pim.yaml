@@ -18,8 +18,8 @@ info:
     - **Product sales**. Offer sale items for a limited time.
 
     Scenarios are created by defining the context within which a catalog is displays. Contexts can be a customer ID, a channel, or any other user-defined tag that can be passed to the APIs from the front-end shopper experiences.
-  version: 26.0924.8211771
-  x-version-timestamp: 2026-09-24T10:27:11Z
+  version: 26.1231.8773299
+  x-version-timestamp: 2026-12-31T10:56:48Z
 servers:
   - url: https://euwest.api.elasticpath.com
     description: EU West Production Server
@@ -242,7 +242,7 @@ tags:
       | upc_ean                         | Optional | The universal product code or european article number of the product.                                                                                                                                                                                                                                                                                                                                         |
       | mpn                             | Optional | The manufacturer part number of a product.                                                                                                                                                                                                                                                                                                                                                                    |
       | sku                             | Optional | The unique stock keeping unit of the product.                                                                                                                                                                                                                                                                                                                                                                 |
-      | tags                             | Optional | The product tags used to store or assign a key word against a product. A product can have up to 20 product tags. A product tag can be up to 255 characters. See [**Product Tags**](/docs/api/pxm/products/product-tags).
+      | tags                             | Optional | Comma-separated product tags (for example, `apple,clearance`). A product can have up to 20 tags. Each tag can be up to 255 characters and must not contain spaces or commas. Tags are normalised to lowercase when stored. See [**Product Tags**](/docs/api/pxm/products/product-tags).
       | main_image_id                   | Optional | Specifies a unique ID of a main image file for a product. You can include a `main_image_id` for your products for images that are already uploaded to Commerce. See [**Using Main Image Files**](#importing-custom-data-flows).                                                                                                                                                                                        |
       | `template:<flowID>:<fieldSlug>` | Optional | You can also specify custom extension data in the CSV by specifying the flow `ID` or `slug` and the field `name`. For example, `template:<flowSlug>:<fieldName>` format. See [**Importing Custom Data (Flows)**](#importing-custom-data-flows). |
   - name: Product Export
@@ -287,7 +287,7 @@ tags:
       | upc_ean                          | Optional | The universal product code or european article number of the product.     |                               
       | mpn                              | Optional | The manufacturer part number of a product.       |                                                        
       | sku                              | Optional | The unique stock keeping unit of the product.   |   
-      | tags                             | Optional | The product tags used to store or assign a key word against a product. A product can have up to 20 product tags. A product tag can be up to 255 characters. See [**Product Tags**](/docs/api/pxm/products/product-tags
+      | tags                             | Optional | Comma-separated product tags (for example, `apple,clearance`). A product can have up to 20 tags. Each tag can be up to 255 characters and must not contain spaces or commas. Tags are stored and exported in lowercase. See [**Product Tags**](/docs/api/pxm/products/product-tags
       ).                                                   |
       | main_image_id                    | Optional | Specifies a unique ID of a main image file for a product. See [Exporting Main Image Files](#exporting-main-image-files).  |                                                                                                                       
       | `_created_at`                      | Optional| The date and time a product was created. **Note**: This field does not populate any data; it is provided solely for informational purposes.      |                                                                                                               
@@ -502,7 +502,9 @@ paths:
 
         #### Product Tags
 
-        You can use product tags to store or assign a key word against a product or service that you sell in your store. The product tag can then be used to describe or label that product. Product tags represent similarities between products who do not share the same attributes. Using product tags means that you can group your products together, for example, by brand, category, subcategory, colors, types, industries, and so on. 
+        You can use product tags to store or assign a key word against a product or service that you sell in your store. The product tag can then be used to describe or label that product. Product tags represent similarities between products who do not share the same attributes. Using product tags means that you can group your products together, for example, by brand, category, subcategory, colors, types, industries, and so on.
+
+        Tags are case-insensitive on write and stored in lowercase. Responses always return lowercase tags. A product can have up to 20 unique tags; each tag can be up to 255 characters and must not contain spaces or commas.
 
         See [**Product Tags**](/docs/api/pxm/products/product-tags).
 
@@ -594,7 +596,7 @@ paths:
         | Operator                  | Attribute                                                                                                                                               | Description                                                                                                                                                                                                                                             | Example                                          |
         | :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------- |
         | `eq`                      | `id`, `sku`, `slug`, `upc_ean`, `manufacturer_part_num`, `name`, `templates`, `commodity_type`, `owner`, `product_types`, `parent_id`, `component_option_id`, `tags`, `status`, `has_nodes (false only)`, `created_at`, `updated_at`, `external_ref`, `description` | Equals. Checks if the values of two operands are equal. If they are, the condition is true. For `product_types`, you can only specify one product type. **Note:** `has_nodes` can only be filtered as `false`. **Note:** `component_option_id` matches when a bundle includes that product id as a component option. | `?filter=eq(name,some-name)` |
-        | `like`                    | `sku`, `slug`, `upc_ean`, `manufacturer_part_num`, `name`, `tags`, `description`, `external_ref`                                                        | Like. Checks if the operand contains the specified string. Wildcards are supported.                                                                                                                                                                     | `?filter=like(name,*some-name*)`                 |
+        | `like`                    | `sku`, `slug`, `upc_ean`, `manufacturer_part_num`, `name`, `description`, `external_ref`                                                        | Like. Checks if the operand contains the specified string. Wildcards are supported.                                                                                                                                                                     | `?filter=like(name,*some-name*)`                 |
         | `in`                      | `id`, `name`, `sku`, `slug`, `upc_ean`, `manufacturer_part_num`, `product_types`, `parent_id`, `component_option_id`, `tags`, `external_ref`                                   | Checks if the values are included in the specified list. If they are, the condition is true. For `product_types`, you can specify more than one product type.                                                                                           | `?filter=in(id,some-id)`                         |
         | `gt`                      | `id`, `created_at`, `updated_at`, `external_ref`                                                                                                        | Greater than. Checks if the value of the field is greater than the given value.                                                                                                                                                                         | `?filter=gt(updated_at,2024-01-01T00:00:00Z)`    |
         | `ge`                      | `id`, `created_at`, `updated_at`, `external_ref`                                                                                                        | Greater than or equal to. Checks if the value of the field is greater than or equal to the given value.                                                                                                                                                 | `?filter=ge(created_at,2023-01-01T00:00:00Z)`    |
@@ -603,6 +605,8 @@ paths:
         | `eq` (extensions)         | `extensions.book.isbn`                                                                                                                                  | Filters using a nested extension field.                                                                                                                                                                                                                 | `?filter=eq(extensions.book.isbn,1765426)`       |
         | `eq` (shopper_attributes) | `shopper_attributes.color`                                                                                                                              | Filters using a shopper custom attribute field.                                                                                                                                                                                                         | `?filter=eq(shopper_attributes.color,red)`       |
         | `eq` (admin_attributes)   | `admin_attributes.warehouse`                                                                                                                            | Filters using an admin custom attribute field.                                                                                                                                                                                                          | `?filter=eq(admin_attributes.warehouse,US-EAST)` |
+
+        **Note:** For `tags`, only `eq` and `in` are supported (`like` is not supported). Filter values are case-sensitive and must match the stored lowercase form. For example, a tag created as `Apple` is stored as `apple`; use `filter=eq(tags,apple)`.
       operationId: getAllProducts
       tags:
         - Products
@@ -781,7 +785,7 @@ paths:
         | Operator                  | Attribute                                                                                                                                               | Description                                                                                                                                                                                                                                             | Example                                          |
          | :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------- |
          | `eq`                      | `id`, `sku`, `slug`, `upc_ean`, `manufacturer_part_num`, `name`, `templates`, `commodity_type`, `owner`, `product_types`, `parent_id`, `component_option_id`, `tags`, `status`, `has_nodes (false only)`, `created_at`, `updated_at`, `external_ref`, `description` | Equals. Checks if the values of two operands are equal. If they are, the condition is true. For `product_types`, you can only specify one product type. **Note:** `has_nodes` can only be filtered as `false`. **Note:** `component_option_id` matches when a bundle includes that product id as a component option. | `?filter=eq(name,some-name)` |
-         | `like`                    | `sku`, `slug`, `upc_ean`, `manufacturer_part_num`, `name`, `tags`, `description`, `external_ref`                                                        | Like. Checks if the operand contains the specified string. Wildcards are supported.                                                                                                                                                                     | `?filter=like(name,*some-name*)`                 |
+         | `like`                    | `sku`, `slug`, `upc_ean`, `manufacturer_part_num`, `name`, `description`, `external_ref`                                                        | Like. Checks if the operand contains the specified string. Wildcards are supported.                                                                                                                                                                     | `?filter=like(name,*some-name*)`                 |
          | `in`                      | `id`, `name`, `sku`, `slug`, `upc_ean`, `manufacturer_part_num`, `product_types`, `parent_id`, `component_option_id`, `tags`, `external_ref`                                   | Checks if the values are included in the specified list. If they are, the condition is true. For `product_types`, you can specify more than one product type.                                                                                           | `?filter=in(id,some-id)`                         |
          | `gt`                      | `id`, `created_at`, `updated_at`, `external_ref`                                                                                                        | Greater than. Checks if the value of the field is greater than the given value.                                                                                                                                                                         | `?filter=gt(updated_at,2024-01-01T00:00:00Z)`    |
          | `ge`                      | `id`, `created_at`, `updated_at`, `external_ref`                                                                                                        | Greater than or equal to. Checks if the value of the field is greater than or equal to the given value.                                                                                                                                                 | `?filter=ge(created_at,2023-01-01T00:00:00Z)`    |
@@ -790,6 +794,8 @@ paths:
          | `eq` (extensions)         | `extensions.book.isbn`                                                                                                                                  | Filters using a nested extension field.                                                                                                                                                                                                                 | `?filter=eq(extensions.book.isbn,1765426)`       |
          | `eq` (shopper_attributes) | `shopper_attributes.color`                                                                                                                              | Filters using a shopper custom attribute field.                                                                                                                                                                                                         | `?filter=eq(shopper_attributes.color,red)`       |
          | `eq` (admin_attributes)   | `admin_attributes.warehouse`                                                                                                                            | Filters using an admin custom attribute field.                                                                                                                                                                                                          | `?filter=eq(admin_attributes.warehouse,US-EAST)` |
+
+         **Note:** For `tags`, only `eq` and `in` are supported (`like` is not supported). Filter values are case-sensitive and must match the stored lowercase form. For example, a tag created as `Apple` is stored as `apple`; use `filter=eq(tags,apple)`.
       operationId: exportProducts
       tags:
         - Product Export
@@ -898,7 +904,10 @@ paths:
           $ref: '#/components/responses/internal'
     put:
       summary: Update a product or bundle
-      description: Specify whichever attributes you want to change. The values of the other attributes remain the same. If the attributes section is empty, the product or bundle is not updated.
+      description: |
+        Specify whichever attributes you want to change. The values of the other attributes remain the same. If the attributes section is empty, the product or bundle is not updated.
+
+        **Note:** Product `tags` are an exception. Omitting `tags`, or sending `null` or an empty array, clears all tags from the product. To keep existing tags when updating other attributes, resend the full `tags` list. Tags are normalised to lowercase on write.
       operationId: updateProduct
       parameters:
         - $ref: '#/components/parameters/product_id'
@@ -979,7 +988,7 @@ paths:
          | Operator                  | Attribute                                                                                                                                               | Description                                                                                                                                                                                                                                             | Example                                          |
          | :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------- |
          | `eq`                      | `id`, `sku`, `slug`, `upc_ean`, `manufacturer_part_num`, `name`, `templates`, `commodity_type`, `owner`, `product_types`, `parent_id`, `component_option_id`, `tags`, `status`, `has_nodes (false only)`, `created_at`, `updated_at`, `external_ref`, `description` | Equals. Checks if the values of two operands are equal. If they are, the condition is true. For `product_types`, you can only specify one product type. **Note:** `has_nodes` can only be filtered as `false`. **Note:** `component_option_id` matches when a bundle includes that product id as a component option. | `?filter=eq(name,some-name)` |
-         | `like`                    | `sku`, `slug`, `upc_ean`, `manufacturer_part_num`, `name`, `tags`, `description`, `external_ref`                                                        | Like. Checks if the operand contains the specified string. Wildcards are supported.                                                                                                                                                                     | `?filter=like(name,*some-name*)`                 |
+         | `like`                    | `sku`, `slug`, `upc_ean`, `manufacturer_part_num`, `name`, `description`, `external_ref`                                                        | Like. Checks if the operand contains the specified string. Wildcards are supported.                                                                                                                                                                     | `?filter=like(name,*some-name*)`                 |
          | `in`                      | `id`, `name`, `sku`, `slug`, `upc_ean`, `manufacturer_part_num`, `product_types`, `parent_id`, `component_option_id`, `tags`, `external_ref`                                   | Checks if the values are included in the specified list. If they are, the condition is true. For `product_types`, you can specify more than one product type.                                                                                           | `?filter=in(id,some-id)`                         |
          | `gt`                      | `id`, `created_at`, `updated_at`, `external_ref`                                                                                                        | Greater than. Checks if the value of the field is greater than the given value.                                                                                                                                                                         | `?filter=gt(updated_at,2024-01-01T00:00:00Z)`    |
          | `ge`                      | `id`, `created_at`, `updated_at`, `external_ref`                                                                                                        | Greater than or equal to. Checks if the value of the field is greater than or equal to the given value.                                                                                                                                                 | `?filter=ge(created_at,2023-01-01T00:00:00Z)`    |
@@ -988,6 +997,8 @@ paths:
          | `eq` (extensions)         | `extensions.book.isbn`                                                                                                                                  | Filters using a nested extension field.                                                                                                                                                                                                                 | `?filter=eq(extensions.book.isbn,1765426)`       |
          | `eq` (shopper_attributes) | `shopper_attributes.color`                                                                                                                              | Filters using a shopper custom attribute field.                                                                                                                                                                                                         | `?filter=eq(shopper_attributes.color,red)`       |
          | `eq` (admin_attributes)   | `admin_attributes.warehouse`                                                                                                                            | Filters using an admin custom attribute field.                                                                                                                                                                                                          | `?filter=eq(admin_attributes.warehouse,US-EAST)` |
+
+         **Note:** For `tags`, only `eq` and `in` are supported (`like` is not supported). Filter values are case-sensitive and must match the stored lowercase form. For example, a tag created as `Apple` is stored as `apple`; use `filter=eq(tags,apple)`.
       operationId: attachNodes
       tags:
         - Products
@@ -1121,7 +1132,7 @@ paths:
          | Operator                  | Attribute                                                                                                                                               | Description                                                                                                                                                                                                                                             | Example                                          |
          | :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------- |
          | `eq`                      | `id`, `sku`, `slug`, `upc_ean`, `manufacturer_part_num`, `name`, `templates`, `commodity_type`, `owner`, `product_types`, `parent_id`, `component_option_id`, `tags`, `status`, `has_nodes (false only)`, `created_at`, `updated_at`, `external_ref`, `description` | Equals. Checks if the values of two operands are equal. If they are, the condition is true. For `product_types`, you can only specify one product type. **Note:** `has_nodes` can only be filtered as `false`. **Note:** `component_option_id` matches when a bundle includes that product id as a component option. | `?filter=eq(name,some-name)` |
-         | `like`                    | `sku`, `slug`, `upc_ean`, `manufacturer_part_num`, `name`, `tags`, `description`, `external_ref`                                                        | Like. Checks if the operand contains the specified string. Wildcards are supported.                                                                                                                                                                     | `?filter=like(name,*some-name*)`                 |
+         | `like`                    | `sku`, `slug`, `upc_ean`, `manufacturer_part_num`, `name`, `description`, `external_ref`                                                        | Like. Checks if the operand contains the specified string. Wildcards are supported.                                                                                                                                                                     | `?filter=like(name,*some-name*)`                 |
          | `in`                      | `id`, `name`, `sku`, `slug`, `upc_ean`, `manufacturer_part_num`, `product_types`, `parent_id`, `component_option_id`, `tags`, `external_ref`                                   | Checks if the values are included in the specified list. If they are, the condition is true. For `product_types`, you can specify more than one product type.                                                                                           | `?filter=in(id,some-id)`                         |
          | `gt`                      | `id`, `created_at`, `updated_at`, `external_ref`                                                                                                        | Greater than. Checks if the value of the field is greater than the given value.                                                                                                                                                                         | `?filter=gt(updated_at,2024-01-01T00:00:00Z)`    |
          | `ge`                      | `id`, `created_at`, `updated_at`, `external_ref`                                                                                                        | Greater than or equal to. Checks if the value of the field is greater than or equal to the given value.                                                                                                                                                 | `?filter=ge(created_at,2023-01-01T00:00:00Z)`    |
@@ -1130,6 +1141,8 @@ paths:
          | `eq` (extensions)         | `extensions.book.isbn`                                                                                                                                  | Filters using a nested extension field.                                                                                                                                                                                                                 | `?filter=eq(extensions.book.isbn,1765426)`       |
          | `eq` (shopper_attributes) | `shopper_attributes.color`                                                                                                                              | Filters using a shopper custom attribute field.                                                                                                                                                                                                         | `?filter=eq(shopper_attributes.color,red)`       |
          | `eq` (admin_attributes)   | `admin_attributes.warehouse`                                                                                                                            | Filters using an admin custom attribute field.                                                                                                                                                                                                          | `?filter=eq(admin_attributes.warehouse,US-EAST)` |
+
+         **Note:** For `tags`, only `eq` and `in` are supported (`like` is not supported). Filter values are case-sensitive and must match the stored lowercase form. For example, a tag created as `Apple` is stored as `apple`; use `filter=eq(tags,apple)`.
       operationId: detachNodes
       tags:
         - Products
@@ -3373,10 +3386,14 @@ paths:
       summary: Get All Product Tags
       description: |
         Retrieves all product tags for a store. A store can view the tags associated with the organization to which the store belongs. However, an organization can only view the tags associated with the organization.
-         
+
+        Tag values are always lowercase.
       operationId: getAllProductTags
       tags:
         - Product Tags
+      parameters:
+        - $ref: '#/components/parameters/page_offset'
+        - $ref: '#/components/parameters/page_limit'
       responses:
         '200':
           description: Returns all the product tags.
@@ -3623,54 +3640,35 @@ components:
       description: |
         Links allow you to navigate between pages of results.
 
-        :::caution Planned pagination changes — on or after 1 September 2026
-
-        The pagination behaviour of PIM list endpoints (for example, `GET /pcm/products` and `GET /pcm/hierarchies`) currently differs from the rest of the Elastic Path Commerce Cloud platform. We plan to align PIM pagination with the platform standard on or after **1 September 2026**. Please review the details below and check that your integration code will handle the new behaviour correctly.
-
-        :::
-
-        #### Current behaviour
-
-        The current pagination link behaviour in PIM has the following known issues:
-
-        - The `current` link is **not returned**.
-        - The `first` and `last` links are **not always returned**.
-        - The `prev` link is omitted on both the first **and** second pages. It should only be omitted on the first page.
-        - The `next` link is omitted on both the last **and** second-to-last pages. It should only be omitted on the last page.
-
-        #### Planned behaviour (on or after 1 September 2026)
-
-        On or after 1 September 2026, PIM list endpoints will adopt the following pagination link behaviour, aligning with the rest of the platform:
-
-        - `current` — always present, pointing to the current page.
-        - `first` — always present.
-        - `last` — present on all pages **except the final page**. Omitting `last` on the final page is intentional, to avoid triggering infinite‑loop bugs in integration code that uses the presence of `last` to detect whether more pages remain.
-        - `next` — present on all pages except the last page.
-        - `prev` — present on all pages except the first page.
+        - `current` is always present, and points to the current page.
+        - `first` is always present.
+        - `last` is present on every page except the final page. PIM omits `last` on the final page on purpose. This stops integration code that follows `next` or `last` from looping forever once no pages remain.
+        - `next` is present on every page except the last page.
+        - `prev` is present on every page except the first page.
       properties:
         current:
           description: |
-            A link to the current page of results. **Note:** this link is not currently returned by PIM endpoints. It will be introduced on or after 1 September 2026.
+            A link to the current page of results.
           type: string
           example: /pcm/hierarchies?page[offset]=10&page[limit]=10
         first:
           description: |
-            A link to the first page of results. Currently this may not always be present. After the planned changes it will always be present.
+            A link to the first page of results.
           type: string
           example: /pcm/hierarchies?page[offset]=0&page[limit]=10
         last:
           description: |
-            A link to the last page of results. Currently this may not always be present. After the planned changes it will be present on all pages except the final page (where it is intentionally omitted).
+            A link to the last page of results. This is absent on the final page, by design.
           type: string
           example: /pcm/hierarchies?page[offset]=20&page[limit]=10
         next:
           description: |
-            A link to the next page of results. Should be absent on the last page. Currently this is incorrectly absent on the second-to-last page as well; this will be fixed on or after 1 September 2026.
+            A link to the next page of results. This is absent on the last page.
           type: string
           example: /pcm/hierarchies?page[offset]=10&page[limit]=10
         prev:
           description: |
-            A link to the previous page of results. Should be absent on the first page. Currently this is incorrectly absent on the second page as well; this will be fixed on or after 1 September 2026.
+            A link to the previous page of results. This is absent on the first page.
           type: string
           example: /pcm/hierarchies?page[offset]=8&page[limit]=10
     job:
@@ -3740,6 +3738,9 @@ components:
                 - hierarchy-delete
                 - indexing-job
                 - attach-nodes
+                - index-release
+                - delete-release
+                - reindex-tenant-releases
             status:
               type: string
               enum:
@@ -4084,7 +4085,8 @@ components:
             locales:
               $ref: '#/components/schemas/product_locales'
             tags:
-              description: You can use product tags to store or assign a key word against a product. The product tag can then be used to describe or label that product. Using product tags means that you can group your products together, for example, by brand, category, subcategory, colors, types, industries, and so on. A product can have up to 20 tags. A product tag can be up to 255 characters. Product tags must not contain any spaces or commas.
+              description: |
+                Product tags assigned to the product. A product can have up to 20 tags. Each tag is unique on the product, up to 255 characters, and must not contain spaces or commas. Tags are stored and returned in lowercase.
               type: array
               items:
                 type: string
@@ -4433,7 +4435,16 @@ components:
           description: The manufacturer part number of the product.
         tags:
           type: array
-          description: You can use product tags to store or assign a key word against a product. The product tag can then be used to describe or label that product. Using product tags means that you can group your products together, for example, by brand, category, subcategory, colors, types, industries, and so on. A product can have up to 20 tags. A product tag can be up to 255 characters. Product tags must not contain any spaces or commas. See [Product Tags](/docs/api/pxm/products/product-tags).
+          description: |
+            You can use product tags to store or assign a key word against a product. The product tag can then be used to describe or label that product. Using product tags means that you can group your products together, for example, by brand, category, subcategory, colors, types, industries, and so on.
+
+            A product can have up to 20 tags. Each tag on a product must be unique, can be up to 255 characters, and must not contain spaces or commas.
+
+            Tags are case-insensitive on write: values are normalised and stored in lowercase, and responses always return lowercase tags. For example, sending `Apple` stores and returns `apple`.
+
+            On product update, omitting `tags`, or sending `null` or an empty array, clears all tags from the product. To keep existing tags when updating other attributes, you must resend the full `tags` list.
+
+            See [Product Tags](/docs/api/pxm/products/product-tags).
           items:
             type: string
         shopper_attributes:
@@ -5020,26 +5031,6 @@ components:
                   type: string
                   example: '2024-01-10T20:16:35.343Z'
                   format: date-time
-    multi_links_cr:
-      type: object
-      description: Links are used to allow you to move between requests.
-      properties:
-        first:
-          description: Always the first page.
-          type: string
-          example: /pcm/custom_relationships?page[offset]=0&page[limit]=10
-        last:
-          description: This is `null` if there is only one page.
-          type: string
-          example: /pcm/custom_relationships?page[offset]=20&page[limit]=10
-        next:
-          description: This is `null` if there is only one page.
-          type: string
-          example: /pcm/custom_relationships?page[offset]=10&page[limit]=10
-        prev:
-          description: This is `null` if you on the first page.
-          type: string
-          example: /pcm/custom_relationships?page[offset]=8&page[limit]=10
     multi_custom_relationships:
       type: object
       required:
@@ -5051,7 +5042,7 @@ components:
           items:
             $ref: '#/components/schemas/custom_relationship'
         links:
-          $ref: '#/components/schemas/multi_links_cr'
+          $ref: '#/components/schemas/multi_links'
         meta:
           $ref: '#/components/schemas/multi_meta'
     product_association_list_product_ids_response:
@@ -6767,6 +6758,11 @@ components:
                   type: boolean
     tag:
       type: object
+      required:
+        - id
+        - type
+        - attributes
+        - meta
       properties:
         id:
           description: A unique identifier generated when a tag is created.
@@ -6778,12 +6774,17 @@ components:
             - tag
         attributes:
           type: object
+          required:
+            - value
           properties:
             value:
               type: string
-              description: The text value of the tag.
+              description: The text value of the tag. Always lowercase; tags are normalised to lowercase when assigned to products.
         meta:
           type: object
+          required:
+            - created_at
+            - updated_at
           properties:
             x_request_id:
               type: string
@@ -6806,6 +6807,9 @@ components:
                 - organization
     multi_tag:
       type: object
+      required:
+        - data
+        - meta
       properties:
         data:
           description: An array of tags.
@@ -6816,10 +6820,14 @@ components:
           $ref: '#/components/schemas/multi_links'
         meta:
           type: object
+          required:
+            - results
           properties:
             results:
               description: Contains the results for the entire collection.
               type: object
+              required:
+                - total
               properties:
                 total:
                   description: Total number of results for the entire collection.
@@ -6827,6 +6835,8 @@ components:
                   example: 2
     single_tag:
       type: object
+      required:
+        - data
       properties:
         data:
           $ref: '#/components/schemas/tag'
@@ -7057,8 +7067,8 @@ components:
               status: live
               upc_ean: '12345656'
               tags:
-                - tag1
-                - tag2
+                - apple
+                - clearance
               extensions:
                 products(size):
                   widthMM: 600
@@ -7113,8 +7123,8 @@ components:
             mpn: 1234-5678-TTTT
             upc_ean: '12345656'
             tags:
-              - tag1
-              - tag2
+              - Apple
+              - Clearance
             custom_inputs:
               front:
                 name: T-Shirt Front
@@ -7328,8 +7338,8 @@ components:
             status: live
             upc_ean: '12345656'
             tags:
-              - tag1
-              - tag2
+              - apple
+              - clearance
           relationships:
             children:
               data: []
@@ -7595,8 +7605,8 @@ components:
             status: draft
             upc_ean: '111122223333'
             tags:
-              - tag1
-              - tag2
+              - apple
+              - clearance
             extensions:
               products(size):
                 widthMM: 600
@@ -8214,8 +8224,8 @@ components:
                 name: MISE À JOUR de la gamme BestEver 30 pouces, modèle 1a1a-30
                 description: La version 30 pouces de cette cuisinière électrique populaire
             tags:
-              - tag1
-              - tag2
+              - apple
+              - clearance
           relationships:
             files:
               data: []
