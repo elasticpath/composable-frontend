@@ -1,5 +1,15 @@
 # @epcc-sdk/sdks-pxm
 
+## 0.10.0
+
+### Minor Changes
+
+- 8df93341: Regenerate from the upstream `pim` spec (spec version 26.1231.8773299, published 2026-12-31T10:56:48Z).
+
+  **Breaking.** Removes 1 exported symbol:
+
+  - `pim: MultiLinksCr`
+
 ## 0.9.0
 
 ### Minor Changes
