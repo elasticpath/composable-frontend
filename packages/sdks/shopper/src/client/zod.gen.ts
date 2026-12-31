@@ -17735,6 +17735,30 @@ export const zCurrency = z.string().register(z.globalRegistry, {
 })
 
 /**
+ * Page size (default 10, max 100)
+ */
+export const zListPageLimit = z
+  .int()
+  .gte(1)
+  .lte(100)
+  .register(z.globalRegistry, {
+    description: "Page size (default 10, max 100)",
+  })
+  .default(10)
+
+/**
+ * Pagination offset (default 0, max 10000)
+ */
+export const zListPageOffset = z
+  .int()
+  .gte(0)
+  .lte(10000)
+  .register(z.globalRegistry, {
+    description: "Pagination offset (default 0, max 10000)",
+  })
+  .default(0)
+
+/**
  * Using the include parameter, you can retrieve top-level resources.
  *
  * - Files or main image. For example, `include=files,main_image`.

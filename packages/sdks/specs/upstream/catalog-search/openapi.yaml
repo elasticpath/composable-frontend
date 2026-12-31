@@ -1,8 +1,8 @@
 openapi: 3.0.0
 info:
   title: Catalog Search Introduction
-  version: 26.1217.8708989
-  x-version-timestamp: 2026-12-17T11:04:23Z
+  version: 26.1231.8773309
+  x-version-timestamp: 2026-12-31T10:56:15Z
   description: |
     Elastic Path Catalog Search provides fast, relevant product search capabilities for your published catalogs. Catalog Search enables shoppers to find products quickly using full-text search, filtering, faceting, and sorting, while giving merchandisers powerful tools to customize search relevance and ranking.
 
@@ -1661,6 +1661,8 @@ paths:
 
         Filter with the `filter` query, for example `filter=eq(fields.name.value,Zorblax Beacon)`. `eq` and `in` match `id`. `eq` matches `fields.<name>.value`. `is_null` matches an override that does not set that field. `<name>` is a field a search override can set. A colon means both expressions match. A pipe means either expression matches. Any other operator, attribute, or name is an invalid filter. See [Filtering](/guides/Getting-Started/filtering).
       parameters:
+        - $ref: '#/components/parameters/list-page-offset'
+        - $ref: '#/components/parameters/list-page-limit'
         - $ref: '#/components/parameters/search-override-list-filter'
       responses:
         '200':
@@ -1857,6 +1859,9 @@ paths:
       operationId: listSearchRuleGroups
       summary: List search rule groups
       description: List search rule groups for the current tenant with offset/limit pagination.
+      parameters:
+        - $ref: '#/components/parameters/list-page-offset'
+        - $ref: '#/components/parameters/list-page-limit'
       responses:
         '200':
           description: Successfully listed search rule groups
@@ -2130,6 +2135,9 @@ paths:
       operationId: listSearchRules
       summary: List search rules
       description: List rules in a search rule group, ordered by `execution_order`, with offset/limit pagination.
+      parameters:
+        - $ref: '#/components/parameters/list-page-offset'
+        - $ref: '#/components/parameters/list-page-limit'
       responses:
         '200':
           description: Successfully listed search rules
@@ -5255,6 +5263,26 @@ components:
             missing_ids:
               - e7d50bd5-1833-43c0-9848-f9d325b08be8
   parameters:
+    list-page-offset:
+      in: query
+      name: page[offset]
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 10000
+        default: 0
+      description: Pagination offset (default 0, max 10000)
+      example: 0
+    list-page-limit:
+      in: query
+      name: page[limit]
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+      description: Page size (default 10, max 100)
+      example: 10
     accept-language:
       description: The language and locale your storefront prefers. See [Accept-Language](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Accept-Language).
       in: header

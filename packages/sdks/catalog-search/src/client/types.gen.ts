@@ -2100,6 +2100,16 @@ export type IndexableFieldWritable = {
 }
 
 /**
+ * Pagination offset (default 0, max 10000)
+ */
+export type ListPageOffset = number
+
+/**
+ * Page size (default 10, max 100)
+ */
+export type ListPageLimit = number
+
+/**
  * Limits which overrides are returned. Omit it to return every override on the page.
  *
  * | Operator | Attribute | Description |
@@ -3470,6 +3480,14 @@ export type ListSearchOverridesData = {
   path?: never
   query?: {
     /**
+     * Pagination offset (default 0, max 10000)
+     */
+    "page[offset]"?: number
+    /**
+     * Page size (default 10, max 100)
+     */
+    "page[limit]"?: number
+    /**
      * Limits which overrides are returned. Omit it to return every override on the page.
      *
      * | Operator | Attribute | Description |
@@ -3649,7 +3667,16 @@ export type BulkSearchOverridesResponse2 =
 export type ListSearchRuleGroupsData = {
   body?: never
   path?: never
-  query?: never
+  query?: {
+    /**
+     * Pagination offset (default 0, max 10000)
+     */
+    "page[offset]"?: number
+    /**
+     * Page size (default 10, max 100)
+     */
+    "page[limit]"?: number
+  }
   url: "/pcm/catalogs/search/rule-groups"
 }
 
@@ -3832,7 +3859,16 @@ export type ListSearchRulesData = {
      */
     rule_group_id: string
   }
-  query?: never
+  query?: {
+    /**
+     * Pagination offset (default 0, max 10000)
+     */
+    "page[offset]"?: number
+    /**
+     * Page size (default 10, max 100)
+     */
+    "page[limit]"?: number
+  }
   url: "/pcm/catalogs/search/rule-groups/{rule_group_id}/rules"
 }
 

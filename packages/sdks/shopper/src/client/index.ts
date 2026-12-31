@@ -1148,6 +1148,8 @@ export type {
   ListOfferingsErrors,
   ListOfferingsResponse,
   ListOfferingsResponses,
+  ListPageLimit,
+  ListPageOffset,
   ListResponseMeta,
   ListResponseMetaResults,
   ListSearchIndexesResponse,
