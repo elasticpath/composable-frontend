@@ -2400,6 +2400,30 @@ export const zIndexableFieldsResponseWritable = z.object({
 })
 
 /**
+ * Pagination offset (default 0, max 10000)
+ */
+export const zListPageOffset = z
+  .int()
+  .gte(0)
+  .lte(10000)
+  .register(z.globalRegistry, {
+    description: "Pagination offset (default 0, max 10000)",
+  })
+  .default(0)
+
+/**
+ * Page size (default 10, max 100)
+ */
+export const zListPageLimit = z
+  .int()
+  .gte(1)
+  .lte(100)
+  .register(z.globalRegistry, {
+    description: "Page size (default 10, max 100)",
+  })
+  .default(10)
+
+/**
  * Limits which overrides are returned. Omit it to return every override on the page.
  *
  * | Operator | Attribute | Description |
@@ -3159,6 +3183,24 @@ export const zUpdateSynonymSetPath = z.object({
 export const zUpdateSynonymSetResponse = zSynonymSetResponse
 
 export const zListSearchOverridesQuery = z.object({
+  "page[offset]": z
+    .int()
+    .gte(0)
+    .lte(10000)
+    .register(z.globalRegistry, {
+      description: "Pagination offset (default 0, max 10000)",
+    })
+    .optional()
+    .default(0),
+  "page[limit]": z
+    .int()
+    .gte(1)
+    .lte(100)
+    .register(z.globalRegistry, {
+      description: "Page size (default 10, max 100)",
+    })
+    .optional()
+    .default(10),
   filter: z
     .string()
     .register(z.globalRegistry, {
@@ -3219,6 +3261,27 @@ export const zBulkSearchOverridesBody = zBulkSearchOverridesRequest
  */
 export const zBulkSearchOverridesResponse2 = zBulkSearchOverridesResponse
 
+export const zListSearchRuleGroupsQuery = z.object({
+  "page[offset]": z
+    .int()
+    .gte(0)
+    .lte(10000)
+    .register(z.globalRegistry, {
+      description: "Pagination offset (default 0, max 10000)",
+    })
+    .optional()
+    .default(0),
+  "page[limit]": z
+    .int()
+    .gte(1)
+    .lte(100)
+    .register(z.globalRegistry, {
+      description: "Page size (default 10, max 100)",
+    })
+    .optional()
+    .default(10),
+})
+
 /**
  * Successfully listed search rule groups
  */
@@ -3274,6 +3337,27 @@ export const zListSearchRulesPath = z.object({
   rule_group_id: z.uuid().register(z.globalRegistry, {
     description: "The unique ID of the search rule group",
   }),
+})
+
+export const zListSearchRulesQuery = z.object({
+  "page[offset]": z
+    .int()
+    .gte(0)
+    .lte(10000)
+    .register(z.globalRegistry, {
+      description: "Pagination offset (default 0, max 10000)",
+    })
+    .optional()
+    .default(0),
+  "page[limit]": z
+    .int()
+    .gte(1)
+    .lte(100)
+    .register(z.globalRegistry, {
+      description: "Page size (default 10, max 100)",
+    })
+    .optional()
+    .default(10),
 })
 
 /**

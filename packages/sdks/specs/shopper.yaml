@@ -18824,6 +18824,26 @@ components:
         type: string
       example: USD
       required: false
+    list-page-limit:
+      in: query
+      name: page[limit]
+      schema:
+        type: integer
+        default: 10
+        maximum: 100
+        minimum: 1
+      description: Page size (default 10, max 100)
+      example: 10
+    list-page-offset:
+      in: query
+      name: page[offset]
+      schema:
+        type: integer
+        default: 0
+        maximum: 10000
+        minimum: 0
+      description: Pagination offset (default 0, max 10000)
+      example: 0
     products-include:
       name: include
       in: query

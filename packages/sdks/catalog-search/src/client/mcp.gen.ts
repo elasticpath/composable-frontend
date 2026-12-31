@@ -82,7 +82,9 @@ import {
   zGetSynonymSetPath,
   zListSearchIndexesQuery,
   zListSearchOverridesQuery,
+  zListSearchRuleGroupsQuery,
   zListSearchRulesPath,
+  zListSearchRulesQuery,
   zMoveSearchRuleBody,
   zMoveSearchRulePath,
   zMultiSearchByCatalogReleaseBody,
@@ -1735,7 +1737,11 @@ export const bulkSearchOverridesTool = (options?: ToolOptions) => {
   }
 }
 
-const listSearchRuleGroupsInput = z.object({}).strict()
+const listSearchRuleGroupsInput = z
+  .object({
+    query: zListSearchRuleGroupsQuery.strict().optional(),
+  })
+  .strict()
 
 /**
  * List search rule groups
@@ -1993,6 +1999,7 @@ export const updateSearchRuleGroupTool = (options?: ToolOptions) => {
 const listSearchRulesInput = z
   .object({
     path: zListSearchRulesPath.strict(),
+    query: zListSearchRulesQuery.strict().optional(),
   })
   .strict()
 

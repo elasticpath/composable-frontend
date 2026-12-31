@@ -223,6 +223,8 @@ export type {
   ListIndexedFieldsErrors,
   ListIndexedFieldsResponse,
   ListIndexedFieldsResponses,
+  ListPageLimit,
+  ListPageOffset,
   ListResponseMeta,
   ListResponseMetaResults,
   ListSearchableFieldsData,
