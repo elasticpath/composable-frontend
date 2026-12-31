@@ -1,5 +1,13 @@
 # @epcc-sdk/sdks-catalog-search
 
+## 0.10.0
+
+### Minor Changes
+
+- 99652de7: Regenerate from the upstream `catalog_search` spec (spec version 26.1231.8773309, published 2026-12-31T10:56:15Z).
+
+  Adds 4 exported symbols.
+
 ## 0.9.1
 
 ### Patch Changes
